@@ -20,8 +20,8 @@ actual suspend fun getCurrentPosition(): GeoPosition? {
 
     return suspendCancellableCoroutine { cont ->
         try {
-            val lastKnown = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            // Coarse-only (Play minimum-scope location policy): GPS_PROVIDER would need ACCESS_FINE_LOCATION.
+            val lastKnown = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             if (lastKnown != null) {
                 cont.resume(GeoPosition(lastKnown.latitude, lastKnown.longitude))
             } else {
