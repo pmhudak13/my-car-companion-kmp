@@ -14,63 +14,89 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Navy = Color(0xFF0F172A)
-private val NavyLight = Color(0xFF1E293B)
-private val NavyVariant = Color(0xFF334155)
-private val AccentBlue = Color(0xFF3B82F6)
-private val AccentBlueDark = Color(0xFF2563EB)
-private val Amber = Color(0xFFF59E0B)
-private val AmberContainer = Color(0xFFFEF3C7)
-private val AmberContainerDark = Color(0xFF451A03)
+// Brand palette, matched to the website (site/public/index.html): navy + sky blue.
+// Every text pair below is at least 4.5:1 (WCAG AA); see docs/design-review-2026-12.md.
+private val Navy = Color(0xFF1B2B50)
+private val NavyDeep = Color(0xFF0E1A33)
+private val NavySurface = Color(0xFF243460)
+private val NavyRaised = Color(0xFF2E3F6E)
+private val Sky = Color(0xFF6BBCDE)
+private val SkyLight = Color(0xFF8DCDE8)
+private val SkyDeep = Color(0xFF1F6F95)
+private val Amber = Color(0xFFFBBF24)
+private val AmberDeep = Color(0xFFB45309)
 
 private val LightColorScheme = lightColorScheme(
     primary = Navy,
     onPrimary = Color.White,
-    primaryContainer = NavyLight,
-    onPrimaryContainer = Color.White,
-    secondary = AccentBlue,
+    primaryContainer = Color(0xFFDCEBF7),
+    onPrimaryContainer = Navy,
+    inversePrimary = Sky,
+    secondary = SkyDeep,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFDBEAFE),
     onSecondaryContainer = Navy,
-    tertiary = Amber,
+    tertiary = AmberDeep,
     onTertiary = Color.White,
-    tertiaryContainer = AmberContainer,
+    tertiaryContainer = Color(0xFFFEF3C7),
     onTertiaryContainer = Color(0xFF451A03),
-    background = Color(0xFFF8FAFC),
+    background = Color(0xFFF6F8FB),
     onBackground = Navy,
     surface = Color.White,
     onSurface = Navy,
-    surfaceVariant = Color(0xFFF1F5F9),
-    onSurfaceVariant = NavyVariant,
-    error = Color(0xFFDC2626),
+    surfaceVariant = Color(0xFFEAEFF5),
+    onSurfaceVariant = Color(0xFF3B4A66),
+    surfaceTint = Navy,
+    // M3 cards default to surfaceContainerHighest; without these they pick up the stock lavender tint
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF8FAFC),
+    surfaceContainer = Color(0xFFF1F4F8),
+    surfaceContainerHigh = Color(0xFFECF0F5),
+    surfaceContainerHighest = Color(0xFFE7ECF3),
+    surfaceBright = Color.White,
+    surfaceDim = Color(0xFFDDE3EB),
+    error = Color(0xFFC62828),
     onError = Color.White,
-    outline = Color(0xFF94A3B8),
-    outlineVariant = Color(0xFFE2E8F0),
+    errorContainer = Color(0xFFFDE2E1),
+    onErrorContainer = Color(0xFF5C0A0A),
+    outline = Color(0xFF5F6E88),
+    outlineVariant = Color(0xFFD5DCE6),
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = AccentBlue,
-    onPrimary = Color.White,
-    primaryContainer = NavyLight,
+    primary = Sky,
+    onPrimary = NavyDeep,
+    primaryContainer = NavyRaised,
     onPrimaryContainer = Color.White,
-    secondary = AccentBlueDark,
-    onSecondary = Color.White,
-    secondaryContainer = NavyVariant,
+    inversePrimary = Navy,
+    secondary = SkyLight,
+    onSecondary = NavyDeep,
+    secondaryContainer = NavyRaised,
     onSecondaryContainer = Color.White,
     tertiary = Amber,
-    onTertiary = Navy,
-    tertiaryContainer = AmberContainerDark,
+    onTertiary = NavyDeep,
+    tertiaryContainer = Color(0xFF4A3200),
     onTertiaryContainer = Color(0xFFFDE68A),
-    background = Color(0xFF0F172A),
-    onBackground = Color(0xFFF1F5F9),
-    surface = Color(0xFF1E293B),
-    onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF334155),
-    onSurfaceVariant = Color(0xFFCBD5E1),
-    error = Color(0xFFF87171),
-    onError = Navy,
-    outline = Color(0xFF64748B),
-    outlineVariant = Color(0xFF334155),
+    background = Navy,
+    onBackground = Color.White,
+    surface = NavySurface,
+    onSurface = Color.White,
+    surfaceVariant = NavyRaised,
+    onSurfaceVariant = Color(0xFFA8BAD4),
+    surfaceTint = Sky,
+    surfaceContainerLowest = NavyDeep,
+    surfaceContainerLow = Color(0xFF1F305A),
+    surfaceContainer = NavySurface,
+    surfaceContainerHigh = Color(0xFF2A3A68),
+    surfaceContainerHighest = Color(0xFF33467A),
+    surfaceBright = Color(0xFF33467A),
+    surfaceDim = Navy,
+    error = Color(0xFFFF8A80),
+    onError = NavyDeep,
+    errorContainer = Color(0xFF5C1A1A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF8497BA),
+    outlineVariant = NavyRaised,
 )
 
 private val AppShapes = Shapes(
@@ -101,7 +127,7 @@ private val AppTypography = Typography(
 
 @Composable
 fun AppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = ThemeSettings.isDark(isSystemInDarkTheme()),
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme

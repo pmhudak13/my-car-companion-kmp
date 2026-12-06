@@ -1,6 +1,7 @@
 package org.mycarcompanion.app.ui.mechanics
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,7 +17,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -26,13 +31,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,10 +54,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -84,6 +89,7 @@ import org.mycarcompanion.app.data.models.jobTotal
 import org.mycarcompanion.app.data.models.subtotal
 import org.mycarcompanion.app.data.models.taxAmount
 import org.mycarcompanion.app.data.models.approvalMethodLabels
+import org.mycarcompanion.app.data.models.authorizedTotal
 import org.mycarcompanion.app.data.models.stage
 import org.mycarcompanion.app.data.models.MechanicJobIssue
 import org.mycarcompanion.app.data.models.MechanicJobLog
@@ -100,7 +106,7 @@ import org.mycarcompanion.app.ui.subscription.SubscribeScreen
 
 data class MechanicJobDetailScreen(val jobId: String) : Screen, CommonParcelable {
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
@@ -117,7 +123,6 @@ data class MechanicJobDetailScreen(val jobId: String) : Screen, CommonParcelable
         }
 
         LaunchedEffect(jobId) { model.load(jobId) }
-        LaunchedEffect(state.completed) { if (state.completed) navigator.pop() }
         LaunchedEffect(state.inviteMessage) {
             state.inviteMessage?.let {
                 snackbarHostState.showSnackbar(it)
@@ -162,242 +167,248 @@ data class MechanicJobDetailScreen(val jobId: String) : Screen, CommonParcelable
 
                 else -> {
                     val job = state.job!!
-                    // Open on the stage the job is in; the mechanic can still switch tabs freely
-                    var stage by rememberSaveable(job.id) {
-                        mutableStateOf(
-                            when {
-                                job.status == "completed" || job.estimateApprovedAt != null -> JobStageTab.INVOICE
-                                state.lineItems.isNotEmpty() || state.issues.isNotEmpty() -> JobStageTab.ESTIMATE
-                                else -> JobStageTab.CHECK_IN
-                            },
-                        )
+                    // One required step open at a time; optional sections ride along with it
+                    var skippedApproval by rememberSaveable(job.id) { mutableStateOf(false) }
+                    val unlocked = unlockedStep(job, skippedApproval)
+                    var openStep by rememberSaveable(job.id) { mutableStateOf(unlocked) }
+                    // When a step gets filled in, the next one comes up on its own
+                    LaunchedEffect(unlocked) { if (unlocked.ordinal > openStep.ordinal) openStep = unlocked }
+                    val isDone = { step: JobStep -> isStepDone(step, job, skippedApproval) }
+                    val listState = rememberLazyListState()
+                    LaunchedEffect(openStep) { if (listState.firstVisibleItemIndex > 1) listState.animateScrollToItem(1) }
+                    val uriHandler = LocalUriHandler.current
+
+                    val issuesSection: LazyListScope.() -> Unit = {
+                        item(key = "issues-header-${openStep.name}") {
+                            IssuesSectionHeader(
+                                issueCount = state.issues.size,
+                                pendingCount = state.pendingIssueCount,
+                                onFlagIssue = model::showIssueForm,
+                            )
+                        }
+                        items(state.issues, key = { "issue-${openStep.name}-${it.id}" }) { issue ->
+                            IssueCard(
+                                issue = issue,
+                                onDelete = { model.deleteIssue(issue.id) },
+                                onRespond = { approved -> model.promptApproval(ApprovalPrompt.Issue(issue.id, approved)) },
+                            )
+                        }
                     }
+                    val mediaSection: LazyListScope.() -> Unit = {
+                        item(key = "media-${openStep.name}") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MediaSectionHeader(
+                                    count = state.mediaItems.size,
+                                    isUploading = state.isUploadingMedia,
+                                    onUpload = { askMediaCategory = true },
+                                )
+                                state.mediaError?.let { error ->
+                                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (state.mediaItems.isNotEmpty()) {
+                                    MediaGrid(items = state.mediaItems, onDelete = model::deleteMedia)
+                                }
+                            }
+                        }
+                    }
+
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize().padding(paddingValues),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        // Job info card
-                        item { JobInfoCard(job) }
+                        item(key = "info") { JobInfoCard(job) }
 
-                        item {
-                            TabRow(selectedTabIndex = stage.ordinal) {
-                                JobStageTab.entries.forEach { tab ->
-                                    Tab(selected = stage == tab, onClick = { stage = tab }, text = { Text(tab.label) })
+                        stickyHeader(key = "progress") {
+                            StickyHeaderSurface {
+                                JobStepper(open = openStep, unlocked = unlocked, isDone = isDone, onSelect = { openStep = it })
+                                if (job.status == "open") {
+                                    JobTimerBar(job = job, onStart = model::startTimer, onStop = model::stopTimer)
                                 }
                             }
                         }
 
-                        when (stage) {
-                            JobStageTab.CHECK_IN -> {
+                        // ── Step 1: estimate and approval ──
+                        item(key = "step-estimate") {
+                            JobStepSection(
+                                step = JobStep.ESTIMATE,
+                                open = openStep == JobStep.ESTIMATE,
+                                reached = true,
+                                done = isDone(JobStep.ESTIMATE),
+                                summary = when {
+                                    job.estimateApprovedAt != null -> "Approved ${formatUsd(job.authorizedTotal(state.issues))}"
+                                    skippedApproval -> "Continued without approval"
+                                    job.totalCost != null -> "${formatUsd(job.totalCost)}, waiting on the customer"
+                                    else -> "No lines yet"
+                                },
+                                onOpen = { openStep = JobStep.ESTIMATE },
+                            ) {
+                                EstimateCard(
+                                    job = job,
+                                    lineItems = state.lineItems,
+                                    issues = state.issues,
+                                    form = state.lineItemForm,
+                                    isSaving = state.isSavingLineItem,
+                                    error = state.lineItemError,
+                                    isApproving = state.isApproving,
+                                    taxRateInput = state.taxRateInput,
+                                    isSavingTaxRate = state.isSavingTaxRate,
+                                    onFormChange = model::updateLineItemForm,
+                                    onTaxRateChange = model::setTaxRateInput,
+                                    onSaveTaxRate = model::saveTaxRate,
+                                    onAdd = model::addLineItem,
+                                    onDelete = model::deleteLineItem,
+                                    onApprove = { model.promptApproval(ApprovalPrompt.Estimate) },
+                                    onUseSavedJob = { model.showCannedPicker(true) },
+                                    onSaveAsJob = { model.showSaveCanned(true) },
+                                    laborGuide = state.laborGuide,
+                                    isLookingUpLabor = state.isLookingUpLabor,
+                                    onSuggestLabor = { model.suggestLaborTime() },
+                                    laborNeedsPro = state.laborNeedsPro,
+                                    onSeePro = { navigator.push(SubscribeScreen()) },
+                                    suggestedParts = state.suggestedParts,
+                                    onUseSuggestedPart = model::useSuggestedPart,
+                                    lastCharged = state.lastCharged,
+                                    onUseLastCharged = model::useLastCharged,
+                                    onCopyPastJob = { model.showPastJobPicker(true) },
+                                    onSendEstimate = if (job.clientEmail.isNullOrBlank()) null else model::sendEstimate,
+                                )
+                                if (job.status == "open" && job.estimateApprovedAt == null) {
+                                    TextButton(
+                                        onClick = { skippedApproval = true },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    ) { Text("Skip approval and start the work", style = MaterialTheme.typography.labelLarge) }
+                                }
+                                if (job.status == "open" && job.timerLoggedSeconds > 0 && job.timerStartedAt == null) {
+                                    OptionalLabel("Billed time")
+                                    JobTimerCard(
+                                        job = job,
+                                        onStart = model::startTimer,
+                                        onStop = model::stopTimer,
+                                        onReset = model::resetTimer,
+                                        onUseAsLabor = model::useTimerForLabor,
+                                    )
+                                }
+                                OptionalLabel("Customer")
+                                InviteCard(
+                                    job = job,
+                                    isSending = state.isSendingInvite,
+                                    onSend = model::sendInvite,
+                                    onSaveEmail = model::updateClientEmail,
+                                )
                                 if (job.status == "open" && state.previouslyDeclined.isNotEmpty()) {
-                                    item { PreviouslyDeclinedCard(state.previouslyDeclined, onReflag = model::reflagIssue) }
+                                    PreviouslyDeclinedCard(state.previouslyDeclined, onReflag = model::reflagIssue)
                                 }
-
-                                // Invite card (shown without an email too, so one can be added later)
-                                item {
-                                    InviteCard(
-                                        job = job,
-                                        isSending = state.isSendingInvite,
-                                        onSend = model::sendInvite,
-                                        onSaveEmail = model::updateClientEmail,
-                                    )
-                                }
-                                item {
-                                    Button(onClick = { stage = JobStageTab.ESTIMATE }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("Continue to estimate")
-                                    }
-                                }
+                                OptionalLabel("Check-in photos and scans")
                             }
-                            JobStageTab.ESTIMATE -> {
+                        }
+                        if (openStep == JobStep.ESTIMATE) {
+                            mediaSection()
+                            issuesSection()
+                        }
+
+                        // ── Step 2: do the work ──
+                        item(key = "step-work") {
+                            JobStepSection(
+                                step = JobStep.WORK,
+                                open = openStep == JobStep.WORK,
+                                reached = unlocked.ordinal >= JobStep.WORK.ordinal,
+                                done = isDone(JobStep.WORK),
+                                summary = if (job.status == "completed") "Work complete" + (job.completedAt?.let { " · ${it.take(10)}" } ?: "")
+                                else "${state.logs.size} service log${if (state.logs.size == 1) "" else "s"}",
+                                onOpen = { openStep = JobStep.WORK },
+                            ) {
                                 if (job.status == "open") {
-                                    item {
-                                        JobTimerCard(
-                                            job = job,
-                                            onStart = model::startTimer,
-                                            onStop = model::stopTimer,
-                                            onReset = model::resetTimer,
-                                            onUseAsLabor = model::useTimerForLabor,
-                                        )
-                                    }
-                                }
-
-                                item {
-                                    EstimateCard(
-                                        job = job,
-                                        lineItems = state.lineItems,
-                                        issues = state.issues,
-                                        form = state.lineItemForm,
-                                        isSaving = state.isSavingLineItem,
-                                        error = state.lineItemError,
-                                        isApproving = state.isApproving,
-                                        taxRateInput = state.taxRateInput,
-                                        isSavingTaxRate = state.isSavingTaxRate,
-                                        onFormChange = model::updateLineItemForm,
-                                        onTaxRateChange = model::setTaxRateInput,
-                                        onSaveTaxRate = model::saveTaxRate,
-                                        onAdd = model::addLineItem,
-                                        onDelete = model::deleteLineItem,
-                                        onApprove = { model.promptApproval(ApprovalPrompt.Estimate) },
-                                        onUseSavedJob = { model.showCannedPicker(true) },
-                                        onSaveAsJob = { model.showSaveCanned(true) },
-                                        laborGuide = state.laborGuide,
-                                        isLookingUpLabor = state.isLookingUpLabor,
-                                        onSuggestLabor = { model.suggestLaborTime() },
-                                        laborNeedsPro = state.laborNeedsPro,
-                                        onSeePro = { navigator.push(SubscribeScreen()) },
-                                        suggestedParts = state.suggestedParts,
-                                        onUseSuggestedPart = model::useSuggestedPart,
-                                        lastCharged = state.lastCharged,
-                                        onUseLastCharged = model::useLastCharged,
-                                        onCopyPastJob = { model.showPastJobPicker(true) },
-                                        onSendEstimate = if (job.clientEmail.isNullOrBlank()) null else model::sendEstimate,
+                                    CompleteJobCard(
+                                        canComplete = state.canComplete,
+                                        pendingIssueCount = state.pendingIssueCount,
+                                        isCompleting = state.isCompleting,
+                                        onComplete = { model.completeJob(job.id) },
                                     )
                                 }
-
-                                // Issues section
-                                item {
-                                    IssuesSectionHeader(
-                                        issueCount = state.issues.size,
-                                        pendingCount = state.pendingIssueCount,
-                                        onFlagIssue = model::showIssueForm,
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Service logs (${state.logs.size})",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
-                                }
-                                if (state.issues.isEmpty()) {
-                                    item {
-                                        Text(
-                                            "No issues flagged.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                } else {
-                                    items(state.issues, key = { it.id }) { issue ->
-                                        IssueCard(
-                                            issue = issue,
-                                            onDelete = { model.deleteIssue(issue.id) },
-                                            onRespond = { approved -> model.promptApproval(ApprovalPrompt.Issue(issue.id, approved)) },
-                                        )
-                                    }
-                                }
-
-                                // Media section
-                                item {
-                                    MediaSectionHeader(
-                                        count = state.mediaItems.size,
-                                        isUploading = state.isUploadingMedia,
-                                        onUpload = { askMediaCategory = true },
-                                    )
-                                }
-                                state.mediaError?.let { error ->
-                                    item { Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                                }
-                                if (state.mediaItems.isNotEmpty()) {
-                                    item {
-                                        MediaGrid(
-                                            items = state.mediaItems,
-                                            onDelete = model::deleteMedia,
-                                        )
-                                    }
-                                }
-                                item {
-                                    Button(onClick = { stage = JobStageTab.INVOICE }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("Continue to invoice")
-                                    }
-                                }
-                            }
-                            JobStageTab.INVOICE -> {
-                                // Progress section (always visible while job is open or recently completed)
-                                item {
-                                    ProgressSection(
-                                        percent = state.progressPercent,
-                                        isSaving = state.isSavingProgress,
-                                        onValueChange = model::setProgressPercent,
-                                        onSave = model::saveProgress,
-                                    )
-                                }
-
-                                // Service logs
-                                item {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            "Service Logs (${state.logs.size})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        if (job.status == "open") {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                FilledTonalIconButton(onClick = { navigator.push(RecordImportScreen(job)) }) {
-                                                    Icon(Icons.Default.Upload, contentDescription = "Import Records")
-                                                }
-                                                TextButton(onClick = model::showAddLog) { Text("+ Add Log") }
+                                    if (job.status == "open") {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            FilledTonalIconButton(onClick = { navigator.push(RecordImportScreen(job)) }) {
+                                                Icon(Icons.Default.Upload, contentDescription = "Import Records")
                                             }
+                                            FilledTonalButton(onClick = model::showAddLog) { Text("Add log") }
                                         }
                                     }
                                 }
                                 if (state.logs.isEmpty()) {
-                                    item {
-                                        Text(
-                                            "No service logs yet. Tap + to add work done.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                } else {
-                                    items(state.logs, key = { it.id }) { log ->
-                                        JobLogCard(
-                                            log = log,
-                                            editable = job.status == "open",
-                                            onEdit = { model.showEditLog(log) },
-                                            onDelete = { model.deleteLog(log.id) },
-                                        )
-                                    }
-                                }
-                                item {
-                                    val uriHandler = LocalUriHandler.current
-                                    InvoiceActionsCard(
-                                        hasEmail = !job.clientEmail.isNullOrBlank(),
-                                        isEmailing = state.isEmailingInvoice,
-                                        onPreview = { uriHandler.openUri(invoiceUrl(job)) },
-                                        onEmail = model::emailInvoice,
-                                        onSetUp = { navigator.push(InvoiceSettingsScreen()) },
+                                    Text(
+                                        "Optional. Log what you did so it shows on the invoice and the car's history.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-
-                                // Cost of service & payment
-                                item {
-                                    PaymentCard(
-                                        job = job,
-                                        costInput = state.totalCostInput,
-                                        lineItems = state.lineItems,
-                                        logsTotal = state.logs.mapNotNull { it.cost }.sum(),
-                                        isSaving = state.isSavingPayment,
-                                        onCostChange = model::setTotalCostInput,
-                                        onSave = { model.savePayment(job.paymentReceived) },
-                                        onPaymentReceivedChange = model::savePayment,
+                                state.logs.forEach { log ->
+                                    JobLogCard(
+                                        log = log,
+                                        editable = job.status == "open",
+                                        onEdit = { model.showEditLog(log) },
+                                        onDelete = { model.deleteLog(log.id) },
                                     )
                                 }
+                                OptionalLabel("Progress the customer sees")
+                                ProgressSection(
+                                    percent = state.progressPercent,
+                                    isSaving = state.isSavingProgress,
+                                    onValueChange = model::setProgressPercent,
+                                    onSave = model::saveProgress,
+                                )
+                                OptionalLabel("Issues found and photos")
+                            }
+                        }
+                        if (openStep == JobStep.WORK) {
+                            issuesSection()
+                            mediaSection()
+                        }
 
-                                // Complete job button
-                                if (job.status == "open") {
-                                    item {
-                                        CompleteJobCard(
-                                            canComplete = state.canComplete,
-                                            pendingIssueCount = state.pendingIssueCount,
-                                            isCompleting = state.isCompleting,
-                                            onComplete = { model.completeJob(job.id) },
-                                        )
-                                    }
-                                }
+                        // ── Step 3: invoice and payment ──
+                        item(key = "step-payment") {
+                            JobStepSection(
+                                step = JobStep.PAYMENT,
+                                open = openStep == JobStep.PAYMENT,
+                                reached = unlocked == JobStep.PAYMENT,
+                                done = isDone(JobStep.PAYMENT),
+                                summary = if (job.paymentReceived) "Paid" else "Waiting on payment",
+                                onOpen = { openStep = JobStep.PAYMENT },
+                            ) {
+                                PaymentCard(
+                                    job = job,
+                                    costInput = state.totalCostInput,
+                                    lineItems = state.lineItems,
+                                    logsTotal = state.logs.mapNotNull { it.cost }.sum(),
+                                    isSaving = state.isSavingPayment,
+                                    onCostChange = model::setTotalCostInput,
+                                    onSave = { model.savePayment(job.paymentReceived) },
+                                    onPaymentReceivedChange = model::savePayment,
+                                )
+                                OptionalLabel("Invoice")
+                                InvoiceActionsCard(
+                                    hasEmail = !job.clientEmail.isNullOrBlank(),
+                                    isEmailing = state.isEmailingInvoice,
+                                    onPreview = { uriHandler.openUri(invoiceUrl(job)) },
+                                    onEmail = model::emailInvoice,
+                                    onSetUp = { navigator.push(InvoiceSettingsScreen()) },
+                                )
                             }
                         }
 
-                        // Notes and follow-ups apply at any stage, so they sit below every tab
-                        item { JobNotesSection(jobId = job.id, isMechanic = true, clientEmail = job.clientEmail) }
+                        // Notes and follow-ups apply at any step, so they sit below every step
+                        item(key = "notes") { JobNotesSection(jobId = job.id, isMechanic = true, clientEmail = job.clientEmail) }
                     }
                 }
             }
@@ -531,7 +542,7 @@ private fun InvoiceActionsCard(
             }
             Text(
                 if (hasEmail) "The customer gets a link to view, pay and save the invoice. No app needed."
-                else "Add the customer's email on the Check-in tab to email the invoice.",
+                else "Add the customer's email in the Estimate step to email the invoice.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -539,8 +550,6 @@ private fun InvoiceActionsCard(
         }
     }
 }
-
-private enum class JobStageTab(val label: String) { CHECK_IN("Check-in"), ESTIMATE("Estimate"), INVOICE("Invoice") }
 
 // ── Job Info Card ─────────────────────────────────────────────────────────────
 
@@ -582,9 +591,9 @@ private fun JobInfoCard(job: MechanicJob) {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text("Created ${job.createdAt.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            Text("Created ${job.createdAt.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             job.completedAt?.let {
-                Text("Completed ${it.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Text("Completed ${it.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -693,27 +702,31 @@ private fun PaymentCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = job.paymentReceived,
-                    onCheckedChange = onPaymentReceivedChange,
-                    enabled = job.status == "completed" && !isSaving,
-                )
-                Column {
-                    Text(
-                        "Payment received",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    if (job.status != "completed") {
-                        Text(
-                            "Available once the job is completed",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            Spacer(modifier = Modifier.height(12.dp))
+            when {
+                isSaving -> CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                job.paymentReceived -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Paid", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                    TextButton(onClick = { onPaymentReceivedChange(false) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Undo", style = MaterialTheme.typography.labelLarge)
                     }
                 }
+                job.status == "completed" -> BigActionButton("Mark as paid", onClick = { onPaymentReceivedChange(true) })
+                else -> Text(
+                    "You can mark it paid once the work is complete.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -742,8 +755,8 @@ private fun CompleteJobCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        "$pendingIssueCount pending issue${if (pendingIssueCount != 1) "s" else ""} — waiting for owner approval",
-                        style = MaterialTheme.typography.bodySmall,
+                        "$pendingIssueCount pending issue${if (pendingIssueCount != 1) "s" else ""} waiting for the customer's OK",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -752,31 +765,17 @@ private fun CompleteJobCard(
             if (isCompleting) {
                 CircularProgressIndicator()
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = false,
-                        onCheckedChange = { if (it) showConfirm = true },
-                        enabled = canComplete,
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Column {
-                        Text(
-                            if (canComplete) "All work is complete" else "Cannot complete — pending issues",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = if (canComplete) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "Locks this job. No more edits after you confirm.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                BigActionButton(
+                    text = if (canComplete) "All work is done, mark complete" else "Waiting on the customer's OK",
+                    onClick = { showConfirm = true },
+                    enabled = canComplete,
+                )
+                Text(
+                    "Locks the job and tells the customer the work is done. Then you send the invoice.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
     }
@@ -816,11 +815,11 @@ private fun IssuesSectionHeader(issueCount: Int, pendingCount: Int, onFlagIssue:
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            Text("Potential Issues ($issueCount)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Issues ($issueCount)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             if (pendingCount > 0) {
                 Text(
-                    "$pendingCount awaiting owner approval",
-                    style = MaterialTheme.typography.labelSmall,
+                    "$pendingCount waiting for the customer's OK",
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
@@ -863,7 +862,7 @@ private fun IssueCard(issue: MechanicJobIssue, onDelete: () -> Unit, onRespond: 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(issue.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(label, style = MaterialTheme.typography.labelSmall, color = labelColor)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = labelColor)
             }
             issue.description?.let {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -886,12 +885,23 @@ private fun IssueCard(issue: MechanicJobIssue, onDelete: () -> Unit, onRespond: 
                 )
             }
             if (issue.status == "pending") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onRespond(true) }) { Text("Customer OK'd", style = MaterialTheme.typography.labelSmall) }
-                    TextButton(onClick = { onRespond(false) }) { Text("Declined", style = MaterialTheme.typography.labelSmall) }
-                    TextButton(onClick = onDelete) {
-                        Text("Remove", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                    }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { onRespond(true) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Customer OK'd") }
+                    OutlinedButton(onClick = { onRespond(false) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Declined") }
+                }
+                var confirmRemove by remember { mutableStateOf(false) }
+                TextButton(onClick = { confirmRemove = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Remove this issue", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+                }
+                if (confirmRemove) {
+                    AlertDialog(
+                        onDismissRequest = { confirmRemove = false },
+                        title = { Text("Remove this issue?") },
+                        text = { Text("\"${issue.title}\" will be taken off the job.") },
+                        confirmButton = { TextButton(onClick = { confirmRemove = false; onDelete() }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+                        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+                    )
                 }
             }
         }
@@ -907,7 +917,7 @@ private fun MediaSectionHeader(count: Int, isUploading: Boolean, onUpload: () ->
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Photos & Videos ($count)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text("Photos & videos ($count)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (isUploading) {
             CircularProgressIndicator(modifier = Modifier.size(24.dp))
         } else {
@@ -926,6 +936,20 @@ private fun MediaGrid(
     onDelete: (MechanicJobMedia) -> Unit,
 ) {
     var showThumbnails by rememberSaveable { mutableStateOf(true) }
+    var pendingDelete by remember { mutableStateOf<MechanicJobMedia?>(null) }
+    pendingDelete?.let { media ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete this file?") },
+            text = { Text("${media.caption ?: media.fileName} will be removed from the job and the invoice. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = { pendingDelete = null; onDelete(media) }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Keep it") } },
+        )
+    }
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -957,7 +981,7 @@ private fun MediaGrid(
                             if (idx < items.size) {
                                 MediaThumbnailCard(
                                     media = items[idx],
-                                    onDelete = { onDelete(items[idx]) },
+                                    onDelete = { pendingDelete = items[idx] },
                                     modifier = Modifier.weight(1f),
                                 )
                             } else {
@@ -970,7 +994,7 @@ private fun MediaGrid(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items.forEach { media ->
-                    MediaFileRow(media = media, onDelete = { onDelete(media) })
+                    MediaFileRow(media = media, onDelete = { pendingDelete = media })
                 }
             }
         }
@@ -998,8 +1022,16 @@ private fun MediaThumbnailCard(
                 )
             }
             Box(modifier = Modifier.align(Alignment.TopEnd)) {
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                    Text("✕", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                // 48 dp target on a scrim so it reads on any photo; deleting still asks first
+                IconButton(onClick = onDelete) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Delete ${media.caption ?: media.fileName}",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(4.dp).size(18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1030,7 +1062,7 @@ private fun MediaFileRow(media: MechanicJobMedia, onDelete: () -> Unit) {
                 Text(
                     "${mediaCategoryLabels[media.category] ?: media.mediaType} · ${media.createdAt.take(10)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             TextButton(onClick = onDelete) {
@@ -1152,7 +1184,7 @@ private fun JobLogCard(log: MechanicJobLog, editable: Boolean, onEdit: () -> Uni
                     }
                 }
             }
-            log.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline) }
+            log.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (isEdited) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

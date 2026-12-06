@@ -387,7 +387,7 @@ private fun TripCard(trip: MileageTrip, onDelete: () -> Unit) {
                 }
             }
             trip.notes?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

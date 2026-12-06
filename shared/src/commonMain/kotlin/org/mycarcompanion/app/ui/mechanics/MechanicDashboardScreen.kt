@@ -418,7 +418,7 @@ private fun MyJobCard(job: MechanicJob, onClick: () -> Unit) {
             Text(
                 text = "Invoice #${job.invoiceNumber} · Created ${job.createdAt.take(10)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

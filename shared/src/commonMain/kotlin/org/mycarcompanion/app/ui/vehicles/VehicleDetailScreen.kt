@@ -164,7 +164,7 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
                                 Text(
                                     "No reminders set. Add one to stay on top of service.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outline,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 12.dp),
                                 )
                             }
@@ -198,7 +198,7 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
                                 Text(
                                     "No mechanics assigned. Tap Find to browse.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outline,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 12.dp),
                                 )
                             }
@@ -257,7 +257,7 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
                                 Text(
                                     "No maintenance records yet. Tap + to add one.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outline,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 24.dp),
                                 )
                             }
@@ -531,7 +531,7 @@ fun MaintenanceLogCard(log: MaintenanceLog, onDelete: () -> Unit) {
             }
             log.notes?.let { notes ->
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Text(notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (isEdited) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -567,7 +567,7 @@ fun ReminderCard(reminder: Reminder, onDelete: () -> Unit) {
                     Text(
                         text = "Inactive",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -588,7 +588,7 @@ fun ReminderCard(reminder: Reminder, onDelete: () -> Unit) {
                         val parts = mutableListOf<String>()
                         reminder.intervalMonths?.let { parts.add("$it mo") }
                         reminder.intervalMiles?.let { parts.add("$it mi") }
-                        Text("Repeats every ${parts.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                        Text("Repeats every ${parts.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 TextButton(onClick = onDelete) {
@@ -623,7 +623,7 @@ fun AssignmentCard(assignment: MechanicAssignment, onRevoke: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 assignment.notes?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             TextButton(onClick = onRevoke) {
@@ -847,7 +847,7 @@ private fun OwnerMediaSection(media: List<MechanicJobMedia>) {
                             Text(
                                 "${org.mycarcompanion.app.data.models.mediaCategoryLabels[item.category] ?: item.mediaType} · ${item.createdAt.take(10)}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

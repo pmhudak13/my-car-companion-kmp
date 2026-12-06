@@ -34,6 +34,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -67,6 +70,8 @@ import org.mycarcompanion.app.ui.profile.ProfileScreen
 import org.mycarcompanion.app.ui.reminders.RemindersListScreen
 import org.mycarcompanion.app.ui.transfer.ReceiveTransferScreen
 import org.mycarcompanion.app.platform.scaffoldContentWindowInsets
+import org.mycarcompanion.app.ui.theme.ThemeMode
+import org.mycarcompanion.app.ui.theme.ThemeSettings
 
 class SettingsScreen : Screen {
 
@@ -163,6 +168,20 @@ class SettingsScreen : Screen {
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Spacer(modifier = Modifier.height(8.dp))
+
+                    SectionHeader("Appearance")
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        ThemeMode.entries.forEachIndexed { index, mode ->
+                            SegmentedButton(
+                                selected = ThemeSettings.mode == mode,
+                                onClick = { ThemeSettings.select(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                            ) { Text(mode.label) }
+                        }
+                    }
+                    Divider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
                     SectionHeader("Account")
                     SettingsRow(
@@ -264,7 +283,7 @@ class SettingsScreen : Screen {
 private fun SectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )

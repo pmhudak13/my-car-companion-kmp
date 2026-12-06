@@ -104,7 +104,7 @@ class VehicleListScreen : Screen {
                         Text(
                             text = "Tap + to add your first vehicle",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -187,7 +187,7 @@ fun VehicleCard(vehicle: Vehicle, onClick: () -> Unit) {
                         Text(
                             text = "·",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text = plate,

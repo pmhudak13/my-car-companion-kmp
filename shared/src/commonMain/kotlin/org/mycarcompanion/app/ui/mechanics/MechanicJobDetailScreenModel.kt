@@ -582,7 +582,12 @@ class MechanicJobDetailScreenModel(
             _state.value = _state.value.copy(isCompleting = true)
             jobRepository.completeJob(jobId, _state.value.job?.clientEmail)
                 .onSuccess {
-                    _state.value = _state.value.copy(isCompleting = false, completed = true)
+                    // Stay on the job: the payment step opens once it's marked complete
+                    _state.value = _state.value.copy(
+                        isCompleting = false,
+                        completed = true,
+                        job = _state.value.job?.copy(status = "completed"),
+                    )
                 }
                 .onFailure { e ->
                     _state.value = _state.value.copy(

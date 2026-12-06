@@ -36,7 +36,7 @@ fun timerSeconds(job: MechanicJob, now: Instant): Long {
 /** Billed hours, rounded up to the next tenth like a flat-rate shop (0 stays 0). */
 fun billedHours(seconds: Long): Double = ceil(seconds / 360.0) / 10
 
-private fun clock(seconds: Long): String {
+internal fun timerClock(seconds: Long): String {
     val h = seconds / 3600
     val m = (seconds % 3600) / 60
     val s = seconds % 60
@@ -64,7 +64,7 @@ fun JobTimerCard(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Job Timer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(clock(seconds), style = MaterialTheme.typography.headlineSmall)
+            Text(timerClock(seconds), style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (job.timerStartedAt == null) Button(onClick = onStart) { Text(if (seconds == 0L) "Start" else "Resume") }
                 else OutlinedButton(onClick = onStop) { Text("Pause") }

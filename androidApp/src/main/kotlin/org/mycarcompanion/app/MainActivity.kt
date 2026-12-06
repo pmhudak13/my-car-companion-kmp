@@ -5,9 +5,11 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.messaging.FirebaseMessaging
@@ -21,6 +23,8 @@ import org.mycarcompanion.app.data.repository.DeviceTokenRepository
 import org.mycarcompanion.app.platform.PlatformBillingHandler
 import org.mycarcompanion.app.platform.handleAuthDeepLinkIntent
 import org.mycarcompanion.app.platform.initGeolocation
+import org.mycarcompanion.app.platform.initThemeModeStore
+import org.mycarcompanion.app.ui.theme.ThemeSettings
 
 class MainActivity : ComponentActivity() {
 
@@ -36,10 +40,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         initGeolocation(applicationContext)
+        initThemeModeStore(applicationContext)
         requestNotificationPermissionIfNeeded()
         registerFcmTokenWhenAuthenticated()
         handleAuthIntent(intent)
         setContent {
+            // Status/nav bar icons follow the in-app Light/Dark choice, not just the system setting
+            val dark = ThemeSettings.isDark(
+                (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES,
+            )
+            LaunchedEffect(dark) {
+                val style = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             App()
         }
     }
