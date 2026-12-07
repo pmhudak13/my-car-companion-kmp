@@ -1,5 +1,19 @@
 ﻿package org.mycarcompanion.app.ui.vehicles
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.TopAppBar
+import org.mycarcompanion.app.platform.topBarWindowInsets
+import org.mycarcompanion.app.ui.components.SectionHeader
+import org.mycarcompanion.app.ui.components.friendlyError
+import org.mycarcompanion.app.ui.formatDate
+import org.mycarcompanion.app.ui.formatOdometer
+import org.mycarcompanion.app.ui.formatThousands
 import org.mycarcompanion.app.ui.maintenance.ScanInvoicesScreen
 import org.mycarcompanion.app.ui.mechanics.JobNotesSection
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,7 +64,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import coil3.compose.AsyncImage
 import kotlinx.datetime.Instant
@@ -82,12 +93,12 @@ import org.mycarcompanion.app.ui.formatUsd
 
 data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable {
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val model: VehicleDetailScreenModel = koinScreenModel()
         val state by model.state.collectAsState()
-        var deleteVehicleConfirm by remember { mutableStateOf(false) }
         var deleteLogId by remember { mutableStateOf<String?>(null) }
         var deleteReminderId by remember { mutableStateOf<String?>(null) }
 
@@ -98,14 +109,27 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
 
         Scaffold(
             contentWindowInsets = scaffoldContentWindowInsets(),
+            topBar = {
+                TopAppBar(
+                    title = { Text(state.vehicle?.let { "${it.year} ${it.make} ${it.model}" } ?: "") },
+                    navigationIcon = {
+                        IconButton(onClick = { navigator.pop() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+                    },
+                    actions = {
+                        IconButton(onClick = { navigator.push(VehicleSettingsScreen(vehicleId)) }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Vehicle settings")
+                        }
+                    },
+                    windowInsets = topBarWindowInsets(),
+                )
+            },
             floatingActionButton = {
                 if (state.vehicle != null) {
-                    FloatingActionButton(
+                    ExtendedFloatingActionButton(
                         onClick = { navigator.push(AddMaintenanceScreen(vehicleId)) },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Maintenance Record")
-                    }
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text("Log service") },
+                    )
                 }
             }
         ) { paddingValues ->
@@ -124,9 +148,9 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(state.error ?: "", color = MaterialTheme.colorScheme.error)
+                        Text(friendlyError(state.error), color = MaterialTheme.colorScheme.error)
                         Spacer(modifier = Modifier.height(16.dp))
-                        TextButton(onClick = { model.load(vehicleId) }) { Text("Retry") }
+                        OutlinedButton(onClick = { model.load(vehicleId) }) { Text("Try again") }
                     }
                 }
                 else -> {
@@ -136,88 +160,17 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        item { VehicleHeader(vehicle, onBack = { navigator.pop() }, onSettings = { navigator.push(VehicleSettingsScreen(vehicleId)) }) }
-                        item { VehicleInfo(vehicle, onDeleteVehicle = { deleteVehicleConfirm = true }) }
-                        state.recalls?.let { recalls -> item { RecallsCard(recalls) } }
+                        item { VehicleInfo(vehicle, recallsClear = state.recalls?.isEmpty() == true) }
+                        state.recalls?.takeIf { it.isNotEmpty() }?.let { recalls -> item { RecallsCard(recalls) } }
 
-                        // --- Reminders Section ---
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Reminders",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                TextButton(
-                                    onClick = { navigator.push(AddReminderScreen(vehicleId)) },
-                                ) {
-                                    Text("+ Add")
-                                }
-                            }
-                        }
-                        if (state.reminders.isEmpty()) {
-                            item {
-                                Text(
-                                    "No reminders set. Add one to stay on top of service.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                )
-                            }
-                        } else {
-                            items(state.reminders, key = { it.id }) { reminder ->
-                                ReminderCard(reminder, onDelete = { deleteReminderId = reminder.id })
-                            }
-                        }
-
-                        // --- Assigned Mechanics Section ---
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Assigned Mechanics",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                TextButton(
-                                    onClick = { navigator.push(MechanicDirectoryScreen(vehicleId = vehicleId)) },
-                                ) {
-                                    Text("Find")
-                                }
-                            }
-                        }
-                        if (state.assignments.isEmpty()) {
-                            item {
-                                Text(
-                                    "No mechanics assigned. Tap Find to browse.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                )
-                            }
-                        } else {
-                            items(state.assignments, key = { it.id }) { assignment ->
-                                AssignmentCard(assignment, onRevoke = { model.revokeAssignment(assignment.id) })
-                            }
-                        }
-
-                        // --- Mechanic Job History ---
+                        // jobs come first: an estimate or issue waiting on the owner is the most urgent thing here
                         if (state.mechanicJobs.isNotEmpty()) {
-                            item {
-                                Text(
-                                    "Mechanic Service Jobs (${state.mechanicJobs.size})",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                            val waiting = state.mechanicJobs.any { job ->
+                                job.status == "open" && ((job.totalCost ?: 0.0) > 0 && job.estimateApprovedAt == null ||
+                                    state.issuesByJobId[job.id].orEmpty().any { it.status == "pending" })
                             }
-                            items(state.mechanicJobs, key = { it.id }) { job ->
+                            item { SectionHeader(if (waiting) "Needs your approval" else "Mechanic jobs") }
+                            items(state.mechanicJobs.sortedByDescending { it.status == "open" }, key = { it.id }) { job ->
                                 MechanicJobCard(
                                     job = job,
                                     issues = state.issuesByJobId[job.id] ?: emptyList(),
@@ -235,30 +188,28 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
                             }
                         }
 
-                        // --- Maintenance Section ---
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                        item { SectionHeader("Coming up", actionLabel = "+ Reminder", onAction = { navigator.push(AddReminderScreen(vehicleId)) }) }
+                        if (state.reminders.isEmpty()) {
+                            item {
                                 Text(
-                                    "Maintenance History",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    "No reminders yet. Add one for oil changes, rotations or registration.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                TextButton(onClick = { navigator.push(ScanInvoicesScreen(vehicleId)) }) {
-                                    Text("Scan old invoices")
-                                }
+                            }
+                        } else {
+                            items(state.reminders, key = { it.id }) { reminder ->
+                                ReminderCard(reminder, onDelete = { deleteReminderId = reminder.id })
                             }
                         }
+
+                        item { SectionHeader("History", actionLabel = "Scan old invoices", onAction = { navigator.push(ScanInvoicesScreen(vehicleId)) }) }
                         if (state.logs.isEmpty()) {
                             item {
                                 Text(
-                                    "No maintenance records yet. Tap + to add one.",
+                                    "No service records yet. Tap Log service to add one, or scan old invoices.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 24.dp),
                                 )
                             }
                         } else {
@@ -266,28 +217,25 @@ data class VehicleDetailScreen(val vehicleId: String) : Screen, CommonParcelable
                                 MaintenanceLogCard(log, onDelete = { deleteLogId = log.id })
                             }
                         }
+
+                        item { SectionHeader("Your mechanics", actionLabel = "Find one", onAction = { navigator.push(MechanicDirectoryScreen(vehicleId = vehicleId)) }) }
+                        if (state.assignments.isEmpty()) {
+                            item {
+                                Text(
+                                    "No mechanic assigned. Find one to share this car's history with them.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            items(state.assignments, key = { it.id }) { assignment ->
+                                AssignmentCard(assignment, onRevoke = { model.revokeAssignment(assignment.id) })
+                            }
+                        }
+                        item { Spacer(Modifier.height(72.dp)) }
                     }
                 }
             }
-        }
-
-        if (deleteVehicleConfirm) {
-            AlertDialog(
-                onDismissRequest = { deleteVehicleConfirm = false },
-                title = { Text("Delete Vehicle") },
-                text = { Text("This will permanently delete this vehicle and all its data. Continue?") },
-                confirmButton = {
-                    Button(
-                        onClick = { deleteVehicleConfirm = false; model.deleteVehicle() },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                        ),
-                    ) { Text("Delete") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { deleteVehicleConfirm = false }) { Text("Cancel") }
-                },
-            )
         }
 
         deleteLogId?.let { logId ->
@@ -337,7 +285,7 @@ private fun RecallsCard(recalls: List<Recall>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (recalls.isEmpty()) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
+            containerColor = MaterialTheme.colorScheme.errorContainer,
         ),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -370,7 +318,7 @@ private fun RecallsCard(recalls: List<Recall>) {
                     recalls.forEach { recall ->
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(recall.component, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        Text("Campaign ${recall.campaignNumber} · ${recall.reportDate}", style = MaterialTheme.typography.labelSmall)
+                        Text("Campaign ${recall.campaignNumber} · ${formatDate(recall.reportDate)}", style = MaterialTheme.typography.labelMedium)
                         Text(recall.summary, style = MaterialTheme.typography.bodySmall)
                         if (recall.remedy.isNotBlank()) Text("Fix: ${recall.remedy}", style = MaterialTheme.typography.bodySmall)
                     }
@@ -381,51 +329,30 @@ private fun RecallsCard(recalls: List<Recall>) {
 }
 
 @Composable
-private fun VehicleHeader(vehicle: Vehicle, onBack: () -> Unit, onSettings: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+private fun VehicleInfo(vehicle: Vehicle, recallsClear: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FactTile("Odometer", if (vehicle.unit == "km") "${formatThousands(vehicle.odometer.toLong())} km" else formatOdometer(vehicle.odometer), Modifier.weight(1f))
+            vehicle.licensePlate?.takeIf { it.isNotBlank() }?.let { FactTile("Plate", it.uppercase(), Modifier.weight(1f)) }
+            vehicle.color?.takeIf { it.isNotBlank() }?.let { FactTile("Color", it, Modifier.weight(1f)) }
         }
-        Text(
-            text = "${vehicle.year} ${vehicle.make} ${vehicle.model}",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        IconButton(onClick = onSettings) {
-            Icon(Icons.Default.Settings, contentDescription = "Vehicle Settings")
+        vehicle.vin?.takeIf { it.isNotBlank() }?.let { InfoRow("VIN", it) }
+        if (recallsClear) {
+            Text(
+                "No open safety recalls (checked with NHTSA).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
-private fun VehicleInfo(vehicle: Vehicle, onDeleteVehicle: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            InfoRow("Odometer", "${vehicle.odometer} ${vehicle.unit}")
-            vehicle.color?.let { InfoRow("Color", it) }
-            vehicle.licensePlate?.let { InfoRow("License Plate", it) }
-            vehicle.vin?.let { InfoRow("VIN", it) }
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(
-                onClick = onDeleteVehicle,
-                modifier = Modifier.align(Alignment.End),
-            ) {
-                Text(
-                    "Delete Vehicle",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+private fun FactTile(label: String, value: String, modifier: Modifier = Modifier) {
+    OutlinedCard(modifier) {
+        Column(Modifier.padding(12.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
     }
 }
@@ -495,7 +422,7 @@ fun MaintenanceLogCard(log: MaintenanceLog, onDelete: () -> Unit) {
                     }
                 }
                 Text(
-                    text = log.date,
+                    text = formatDate(log.date),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -510,7 +437,7 @@ fun MaintenanceLogCard(log: MaintenanceLog, onDelete: () -> Unit) {
             ) {
                 Row {
                     Text(
-                        "${log.mileage} mi",
+                        formatOdometer(log.mileage),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -524,8 +451,8 @@ fun MaintenanceLogCard(log: MaintenanceLog, onDelete: () -> Unit) {
                     }
                 }
                 if (!fromMechanic) {
-                    TextButton(onClick = onDelete) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -536,7 +463,7 @@ fun MaintenanceLogCard(log: MaintenanceLog, onDelete: () -> Unit) {
             if (isEdited) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Edited ${log.updatedAt.take(10)}${if (!log.editNotes.isNullOrBlank()) " · ${log.editNotes}" else ""}",
+                    "Edited ${formatDate(log.updatedAt)}${if (!log.editNotes.isNullOrBlank()) " · ${log.editNotes}" else ""}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
@@ -579,20 +506,20 @@ fun ReminderCard(reminder: Reminder, onDelete: () -> Unit) {
             ) {
                 Column {
                     reminder.nextDueDate?.let {
-                        Text("Due: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Due ${formatDate(it)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     reminder.nextDueMileage?.let {
-                        Text("Due at: $it mi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Due at ${formatOdometer(it)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (reminder.intervalMonths != null || reminder.intervalMiles != null) {
                         val parts = mutableListOf<String>()
                         reminder.intervalMonths?.let { parts.add("$it mo") }
-                        reminder.intervalMiles?.let { parts.add("$it mi") }
+                        reminder.intervalMiles?.let { parts.add(formatOdometer(it)) }
                         Text("Repeats every ${parts.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                TextButton(onClick = onDelete) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -618,7 +545,7 @@ fun AssignmentCard(assignment: MechanicAssignment, onRevoke: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Since ${assignment.assignedAt.take(10)}",
+                    text = "Since ${formatDate(assignment.assignedAt)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -626,8 +553,8 @@ fun AssignmentCard(assignment: MechanicAssignment, onRevoke: () -> Unit) {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            TextButton(onClick = onRevoke) {
-                Text("Revoke", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = onRevoke, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Remove", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

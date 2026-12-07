@@ -1,5 +1,24 @@
 ﻿package org.mycarcompanion.app.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import org.mycarcompanion.app.ui.components.SectionHeader
+import org.mycarcompanion.app.ui.components.friendlyError
+import org.mycarcompanion.app.ui.formatDate
+import org.mycarcompanion.app.ui.formatOdometer
+import org.mycarcompanion.app.ui.formatThousands
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +52,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +94,6 @@ import org.mycarcompanion.app.ui.mechanics.MechanicDirectoryScreen
 import org.mycarcompanion.app.ui.mechanics.MechanicSetupScreen
 import org.mycarcompanion.app.ui.mileage.MileageTrackerScreen
 import org.mycarcompanion.app.ui.vehicles.AddVehicleScreen
-import org.mycarcompanion.app.ui.vehicles.VehicleCard
 import org.mycarcompanion.app.ui.vehicles.VehicleDetailScreen
 import org.mycarcompanion.app.platform.scaffoldContentWindowInsets
 import org.mycarcompanion.app.platform.topBarWindowInsets
@@ -135,20 +152,11 @@ class HomeScreen : Screen {
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = "My Car Companion",
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                            Text(
-                                text = user.email,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
+                    title = { Text("Your garage", fontWeight = FontWeight.Bold) },
                     actions = {
+                        IconButton(onClick = { navigator.push(AddVehicleScreen()) }) {
+                            Icon(Icons.Default.Add, contentDescription = "Add a vehicle")
+                        }
                         IconButton(onClick = { navigator.push(SettingsScreen()) }) {
                             Icon(Icons.Default.Settings, contentDescription = "Settings")
                         }
@@ -156,14 +164,6 @@ class HomeScreen : Screen {
                     windowInsets = topBarWindowInsets(),
                 )
             },
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = { navigator.push(AddVehicleScreen()) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Vehicle")
-                }
-            }
         ) { paddingValues ->
             PullToRefreshBox(
                 isRefreshing = vehicleState.isRefreshing,
@@ -177,67 +177,6 @@ class HomeScreen : Screen {
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            QuickActionCard(
-                                icon = Icons.Default.Build,
-                                label = "Find Mechanic",
-                                onClick = { navigator.push(MechanicDirectoryScreen()) },
-                                modifier = Modifier.weight(1f),
-                            )
-                            QuickActionCard(
-                                icon = Icons.Default.Speed,
-                                label = "Mileage",
-                                onClick = { navigator.push(MileageTrackerScreen()) },
-                                modifier = Modifier.weight(1f),
-                            )
-                            QuickActionCard(
-                                icon = Icons.Default.Email,
-                                label = "Messages",
-                                onClick = { navigator.push(MessagesListScreen()) },
-                                modifier = Modifier.weight(1f),
-                                badgeCount = unreadCount,
-                            )
-                            QuickActionCard(
-                                icon = Icons.Default.Campaign,
-                                label = "Post Job",
-                                onClick = { navigator.push(JobBoardScreen()) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-
-                    if (vehicleState.upcomingReminders.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = "Upcoming",
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        }
-                        items(vehicleState.upcomingReminders, key = { it.id }) { reminder ->
-                            val vehicle = vehicleState.vehicles.find { it.id == reminder.vehicleId }
-                            UpcomingReminderCard(
-                                reminder = reminder,
-                                vehicleName = vehicle?.let { "${it.year} ${it.make} ${it.model}" } ?: "",
-                                onClick = { navigator.push(VehicleDetailScreen(reminder.vehicleId)) },
-                            )
-                        }
-                    }
-
-                    if (!user.hasGoogleLinked) {
-                        item {
-                            OutlinedButton(
-                                onClick = model::linkGoogleAccount,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Link Google Account")
-                            }
-                        }
-                    }
-
                     if (user.isAdmin) {
                         item {
                             Row(
@@ -283,13 +222,6 @@ class HomeScreen : Screen {
                         }
                     }
 
-                    item {
-                        Text(
-                            text = "My Vehicles",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    }
-
                     when {
                         vehicleState.isLoading -> {
                             item {
@@ -307,14 +239,9 @@ class HomeScreen : Screen {
                                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    Text(
-                                        text = vehicleState.error ?: "Unknown error",
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
+                                    Text(text = friendlyError(vehicleState.error), color = MaterialTheme.colorScheme.error)
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    TextButton(onClick = model::refresh) {
-                                        Text("Retry")
-                                    }
+                                    OutlinedButton(onClick = model::refresh) { Text("Try again") }
                                 }
                             }
                         }
@@ -338,23 +265,69 @@ class HomeScreen : Screen {
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Tap + to add your first vehicle",
+                                        text = "Add your car to track service, reminders and recalls.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Button(onClick = { navigator.push(AddVehicleScreen()) }, modifier = Modifier.height(48.dp)) {
+                                        Text("Add a vehicle")
+                                    }
                                 }
                             }
                         }
                         else -> {
                             items(vehicleState.vehicles, key = { it.id }) { vehicle ->
-                                VehicleCard(
+                                GarageCarCard(
                                     vehicle = vehicle,
+                                    dueCount = vehicleState.upcomingReminders.count { it.vehicleId == vehicle.id },
                                     onClick = { navigator.push(VehicleDetailScreen(vehicle.id)) },
                                 )
                             }
-                            item { Spacer(modifier = Modifier.height(68.dp)) }
                         }
                     }
+
+                    if (vehicleState.upcomingReminders.isNotEmpty()) {
+                        item { SectionHeader("Needs attention") }
+                        item {
+                            OutlinedCard(Modifier.fillMaxWidth()) {
+                                vehicleState.upcomingReminders.forEachIndexed { index, reminder ->
+                                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    val vehicle = vehicleState.vehicles.find { it.id == reminder.vehicleId }
+                                    UpcomingReminderRow(
+                                        reminder = reminder,
+                                        vehicleName = vehicle?.let { "${it.year} ${it.make} ${it.model}" } ?: "",
+                                        onClick = { navigator.push(VehicleDetailScreen(reminder.vehicleId)) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                QuickActionCard(Icons.Default.Build, "Find a mechanic", { navigator.push(MechanicDirectoryScreen()) }, Modifier.weight(1f))
+                                QuickActionCard(Icons.Default.Speed, "Track a trip", { navigator.push(MileageTrackerScreen()) }, Modifier.weight(1f))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                QuickActionCard(Icons.Default.Email, "Messages", { navigator.push(MessagesListScreen()) }, Modifier.weight(1f), badgeCount = unreadCount)
+                                QuickActionCard(Icons.Default.Campaign, "Post a job", { navigator.push(JobBoardScreen()) }, Modifier.weight(1f))
+                            }
+                        }
+                    }
+
+                    if (!user.hasGoogleLinked) {
+                        item {
+                            TextButton(
+                                onClick = model::linkGoogleAccount,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Link your Google account for faster sign-in")
+                            }
+                        }
+                    }
+
                 }
             }
         }
@@ -362,65 +335,71 @@ class HomeScreen : Screen {
 }
 
 @Composable
-private fun UpcomingReminderCard(
+private fun GarageCarCard(vehicle: Vehicle, dueCount: Int, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            vehicle.licensePlate?.takeIf { it.isNotBlank() }?.let {
+                Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inversePrimary)
+            }
+            Text("${vehicle.year} ${vehicle.make} ${vehicle.model}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                listOfNotNull(
+                    if (vehicle.unit == "km") "${formatThousands(vehicle.odometer.toLong())} km" else formatOdometer(vehicle.odometer),
+                    vehicle.color?.ifBlank { null },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (dueCount > 0) {
+                Spacer(Modifier.height(6.dp))
+                Surface(color = Color(0xFFFBBF24), contentColor = Color(0xFF0E1A33), shape = RoundedCornerShape(16.dp)) {
+                    Text(
+                        if (dueCount == 1) "1 thing needs you" else "$dueCount things need you",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpcomingReminderRow(
     reminder: Reminder,
     vehicleName: String,
     onClick: () -> Unit,
 ) {
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
     val overdue = reminder.nextDueDate != null && reminder.nextDueDate < today
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (overdue) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.tertiaryContainer
-            },
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Notifications,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = reminder.customName
-                        ?: reminderTypeLabels[reminder.type]
-                        ?: reminder.type,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (vehicleName.isNotBlank()) {
-                    Text(
-                        text = vehicleName,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                val dueText = when {
-                    overdue -> "Overdue — was due ${reminder.nextDueDate}"
-                    reminder.nextDueDate != null -> "Due ${reminder.nextDueDate}"
-                    reminder.nextDueMileage != null -> "Due at ${reminder.nextDueMileage} mi"
-                    else -> ""
-                }
-                if (dueText.isNotEmpty()) {
-                    Text(
-                        text = dueText,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
+    val dueText = when {
+        overdue -> "Overdue since ${formatDate(reminder.nextDueDate)}"
+        reminder.nextDueDate != null -> "Due ${formatDate(reminder.nextDueDate)}"
+        reminder.nextDueMileage != null -> "Due at ${formatOdometer(reminder.nextDueMileage)}"
+        else -> ""
     }
+    ListItem(
+        headlineContent = {
+            Text(reminder.customName ?: reminderTypeLabels[reminder.type] ?: reminder.type, fontWeight = FontWeight.Medium)
+        },
+        supportingContent = { Text(listOf(dueText, vehicleName).filter { it.isNotBlank() }.joinToString(" · ")) },
+        leadingContent = {
+            Box(
+                Modifier.size(10.dp).clip(CircleShape).background(
+                    if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                ),
+            )
+        },
+        trailingContent = { Icon(Icons.Default.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 @Composable
@@ -431,39 +410,21 @@ private fun QuickActionCard(
     modifier: Modifier = Modifier,
     badgeCount: Int = 0,
 ) {
-    Card(
+    OutlinedCard(
         onClick = onClick,
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        ),
+        modifier = modifier.heightIn(min = 64.dp).semantics {
+            if (badgeCount > 0) contentDescription = "$label, $badgeCount unread"
+        },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BadgedBox(
-                badge = {
-                    if (badgeCount > 0) {
-                        Badge { Text(badgeCount.toString()) }
-                    }
-                },
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
+            BadgedBox(badge = { if (badgeCount > 0) Badge { Text(badgeCount.toString()) } }) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(22.dp))
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
+            Spacer(Modifier.width(12.dp))
+            Text(text = label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
