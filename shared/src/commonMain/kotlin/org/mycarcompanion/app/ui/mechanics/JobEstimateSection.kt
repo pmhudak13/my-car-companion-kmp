@@ -23,6 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.mycarcompanion.app.data.models.CommonLine
 import org.mycarcompanion.app.data.models.JobLineItem
 import org.mycarcompanion.app.data.models.LaborGuidePart
 import org.mycarcompanion.app.data.models.LaborGuideResult
@@ -90,6 +94,9 @@ fun EstimateCard(
     onSeePro: () -> Unit,
     suggestedParts: List<LaborGuidePart>,
     onUseSuggestedPart: (LaborGuidePart) -> Unit,
+    lineSuggestions: List<JobLineItem>,
+    onUseLineSuggestion: (JobLineItem) -> Unit,
+    vehicleSuggestions: List<CommonLine>,
     lastCharged: JobLineItem?,
     onUseLastCharged: () -> Unit,
     onCopyPastJob: () -> Unit,
@@ -161,6 +168,42 @@ fun EstimateCard(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    // Names the mechanic used before, so "oil filter" brings back their exact brand and part number
+                    lineSuggestions.forEach { line ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .clickable(onClickLabel = "Use this line") { onUseLineSuggestion(line) },
+                        ) {
+                            Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            Text(line.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(
+                                "${formatQty(line.quantity)} × ${formatUsd(line.unitPrice)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (vehicleSuggestions.isNotEmpty()) {
+                        Text("Other shops on this ${job.vehicleMake} ${job.vehicleModel}", style = MaterialTheme.typography.labelMedium)
+                        vehicleSuggestions.forEach { line ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .clickable(onClickLabel = "Use this name") { onFormChange(form.copy(description = line.description)) },
+                            ) {
+                                Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.width(8.dp))
+                                Text(line.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    "${line.shopCount} shops",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                     lastCharged?.let { last ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(

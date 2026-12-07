@@ -13,6 +13,7 @@ import org.mycarcompanion.app.data.models.CannedLine
 import org.mycarcompanion.app.data.models.LaborGuidePart
 import org.mycarcompanion.app.data.models.LaborGuideResult
 import org.mycarcompanion.app.data.models.LaborGuideUpgradeRequired
+import org.mycarcompanion.app.data.models.CommonLine
 import org.mycarcompanion.app.data.models.JobLineItem
 import org.mycarcompanion.app.data.models.JobLineItemInsert
 import org.mycarcompanion.app.data.models.MaintenanceFormData
@@ -113,9 +114,14 @@ data class MechanicJobDetailState(
     // past work: the mechanic's own lines (newest first) and jobs they can copy from
     val lineHistory: List<JobLineItem> = emptyList(),
     val pastJobs: List<PastJob> = emptyList(),
+    /** What other shops put on this make/model. */
+    val vehicleCommonLines: List<CommonLine> = emptyList(),
     val showPastJobPicker: Boolean = false,
 ) {
     val lastCharged: JobLineItem? get() = lineHistory.lastCharged(lineItemForm.kind, lineItemForm.description)
+    val lineSuggestions: List<JobLineItem> get() = lineHistory.lineSuggestions(lineItemForm.kind, lineItemForm.description)
+    val vehicleSuggestions: List<CommonLine> get() =
+        vehicleCommonLines.vehicleSuggestions(lineItemForm.kind, lineItemForm.description, lineSuggestions)
     val pendingIssueCount: Int get() = issues.count { it.status == "pending" }
     val canComplete: Boolean get() = pendingIssueCount == 0 && job?.status == "open"
 }
@@ -176,6 +182,10 @@ class MechanicJobDetailScreenModel(
                 pastJobs = pastJobs(myJobs, history, jobId),
                 previouslyDeclined = loadPreviouslyDeclined(job, issues),
             )
+            if (job.vehicleMake.isNotBlank() && job.vehicleModel.isNotBlank()) {
+                val common = lineItemRepository.getVehicleCommonLines(job.vehicleMake, job.vehicleModel, job.vehicleYear).getOrNull()
+                _state.value = _state.value.copy(vehicleCommonLines = common.orEmpty())
+            }
         }
     }
 
@@ -437,6 +447,17 @@ class MechanicJobDetailScreenModel(
                 description = form.description.ifBlank { last.description },
                 quantity = if (last.kind == "labor") formatQty(last.quantity) else form.quantity,
                 unitPrice = formatQty(last.unitPrice),
+            ),
+        )
+    }
+
+    /** Fills the whole line from a past one the mechanic picked while typing. */
+    fun useLineSuggestion(line: JobLineItem) {
+        _state.value = _state.value.copy(
+            lineItemForm = _state.value.lineItemForm.copy(
+                description = line.description,
+                quantity = formatQty(line.quantity),
+                unitPrice = formatQty(line.unitPrice),
             ),
         )
     }

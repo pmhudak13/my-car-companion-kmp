@@ -15,6 +15,7 @@ import kotlinx.serialization.json.put
 import org.mycarcompanion.app.data.models.CannedJob
 import org.mycarcompanion.app.data.models.CannedJobInsert
 import org.mycarcompanion.app.data.models.CannedLine
+import org.mycarcompanion.app.data.models.CommonLine
 import org.mycarcompanion.app.data.models.HistoryJob
 import org.mycarcompanion.app.data.models.JobLineItem
 import org.mycarcompanion.app.data.models.JobLineItemInsert
@@ -76,6 +77,18 @@ class JobLineItemRepository(private val client: SupabaseClient) {
             // ponytail: newest 2000 lines covers years of a small shop; page it if anyone outgrows that
             limit(2000)
         }.decodeList<JobLineItem>()
+    }
+
+    /** Line names other shops used on this make/model; empty until 2+ shops share one. */
+    suspend fun getVehicleCommonLines(make: String, model: String, year: Int): Result<List<CommonLine>> = runCatching {
+        client.postgrest.rpc(
+            function = "vehicle_common_lines",
+            parameters = buildJsonObject {
+                put("p_make", make)
+                put("p_model", model)
+                put("p_year", year)
+            },
+        ).decodeList<CommonLine>()
     }
 
     /** All-or-nothing: the DB function runs the whole file in one transaction. */

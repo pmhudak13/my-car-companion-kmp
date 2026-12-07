@@ -147,6 +147,14 @@ data class JobLineItem(
     val lineTotal: Double get() = quantity * unitPrice
 }
 
+/** A line name other shops used on the same make/model (vehicle_common_lines); no prices. */
+@Serializable
+data class CommonLine(
+    val kind: String,
+    val description: String,
+    @SerialName("shop_count") val shopCount: Int,
+)
+
 // These mirror the DB function mechanic_job_total(): only parts are taxed, so a fee or
 // discount line never moves the tax. Keep the two in step if either changes.
 private fun round2(v: Double): Double = round(v * 100) / 100
