@@ -1,5 +1,8 @@
 ﻿package org.mycarcompanion.app.ui.vehicles
 
+import androidx.compose.material.icons.filled.Warning
+import org.mycarcompanion.app.ui.components.StatusChip
+import org.mycarcompanion.app.ui.components.StatusTone
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
@@ -597,7 +600,7 @@ private fun MechanicJobCard(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Created ${job.createdAt.take(10)}",
+                        "Created ${formatDate(job.createdAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -635,11 +638,10 @@ private fun MechanicJobCard(
             // Pending issues requiring approval
             if (pendingIssues.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    "⚠ ${pendingIssues.size} issue${if (pendingIssues.size != 1) "s" else ""} need your approval",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.Bold,
+                StatusChip(
+                    "${pendingIssues.size} issue${if (pendingIssues.size != 1) "s" else ""} need your approval",
+                    StatusTone.ALERT,
+                    icon = Icons.Default.Warning,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 pendingIssues.forEach { issue ->
@@ -772,7 +774,7 @@ private fun OwnerMediaSection(media: List<MechanicJobMedia>) {
                                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                             Text(
-                                "${org.mycarcompanion.app.data.models.mediaCategoryLabels[item.category] ?: item.mediaType} · ${item.createdAt.take(10)}",
+                                "${org.mycarcompanion.app.data.models.mediaCategoryLabels[item.category] ?: item.mediaType} · ${formatDate(item.createdAt)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -1,5 +1,6 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -135,7 +136,7 @@ fun EstimateCard(
                     lastCharged?.let { last ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Last charged: ${formatQty(last.quantity)} × ${formatUsd(last.unitPrice)} for \"${last.description}\" on ${last.createdAt.take(10)}",
+                                "Last charged: ${formatQty(last.quantity)} × ${formatUsd(last.unitPrice)} for \"${last.description}\" on ${formatDate(last.createdAt)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
@@ -330,7 +331,7 @@ fun PreviouslyDeclinedCard(issues: List<MechanicJobIssue>, onReflag: (MechanicJo
                         Text(issue.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         Text(
                             listOfNotNull(
-                                issue.createdAt.take(10),
+                                formatDate(issue.createdAt),
                                 issue.estimatedCost?.let { "${formatUsd(it)}" },
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
@@ -409,7 +410,7 @@ private fun ApprovalStatus(job: MechanicJob, issues: List<MechanicJobIssue>) {
     val authorized = job.authorizedTotal(issues)
     Spacer(Modifier.height(4.dp))
     Text(
-        "Approved ${formatUsd(authorized)} on ${approvedAt.take(10)}" +
+        "Approved ${formatUsd(authorized)} on ${formatDate(approvedAt)}" +
             (job.estimateApprovalMethod?.let { " · ${approvalMethodLabels[it] ?: it}" } ?: "") +
             (job.estimateSignedName?.let { " · signed by $it" } ?: ""),
         style = MaterialTheme.typography.bodySmall,

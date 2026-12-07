@@ -1,5 +1,6 @@
 ﻿package org.mycarcompanion.app.ui.reviews
 
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -250,7 +251,7 @@ private fun ReviewCard(review: MechanicReview, isOwn: Boolean) {
                     )
                 } else {
                     Text(
-                        review.createdAt.take(10),
+                        formatDate(review.createdAt),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -263,7 +264,7 @@ private fun ReviewCard(review: MechanicReview, isOwn: Boolean) {
             if (isOwn) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    review.createdAt.take(10),
+                    formatDate(review.createdAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

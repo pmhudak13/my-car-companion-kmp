@@ -1,5 +1,6 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -211,7 +212,7 @@ private fun JobRequestCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = request.createdAt.take(10),
+                    text = formatDate(request.createdAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

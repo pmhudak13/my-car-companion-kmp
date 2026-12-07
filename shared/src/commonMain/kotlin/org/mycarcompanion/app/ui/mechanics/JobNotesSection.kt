@@ -1,5 +1,6 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,11 +89,11 @@ fun JobNotesSection(jobId: String, isMechanic: Boolean, clientEmail: String? = n
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(note.body, style = MaterialTheme.typography.bodyMedium)
-                    Text(note.createdAt.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val ackAt = note.acknowledgedAt
                     if (ackAt != null) {
                         Text(
-                            "✓ Acknowledged ${approvalMethodLabels[note.acknowledgeMethod]?.lowercase() ?: ""} on ${ackAt.take(10)}",
+                            "✓ Acknowledged ${approvalMethodLabels[note.acknowledgeMethod]?.lowercase() ?: ""} on ${formatDate(ackAt)}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )

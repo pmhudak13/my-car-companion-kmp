@@ -1,5 +1,6 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import org.mycarcompanion.app.ui.formatOdometer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -351,7 +352,7 @@ private fun ImportedRecordCard(record: ImportedRecord) {
             if (record.mileage > 0 || record.cost != null) {
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (record.mileage > 0) Text("${record.mileage} mi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (record.mileage > 0) Text(formatOdometer(record.mileage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     record.cost?.let { Text("${formatUsd(it)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }

@@ -1,5 +1,6 @@
 ﻿package org.mycarcompanion.app.ui.messaging
 
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -159,7 +160,7 @@ private fun ThreadRow(
                     fontWeight = if (thread.unreadCount > 0) FontWeight.Bold else FontWeight.Normal,
                 )
                 Text(
-                    text = thread.latestMessage.createdAt.take(10),
+                    text = formatDate(thread.latestMessage.createdAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

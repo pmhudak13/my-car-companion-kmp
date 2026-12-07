@@ -1,5 +1,7 @@
 ﻿package org.mycarcompanion.app.ui.mechanics
 
+import org.mycarcompanion.app.ui.formatOdometer
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,7 +122,7 @@ data class MechanicVehicleViewScreen(
                                         Spacer(modifier = Modifier.height(4.dp))
                                     }
                                     Text(
-                                        "Assigned: ${assignment.assignedAt.take(10)}",
+                                        "Assigned: ${formatDate(assignment.assignedAt)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -197,7 +199,7 @@ private fun MaintenanceLogCard(log: MaintenanceLog) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(log.category, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Text(log.date.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(formatDate(log.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (log.description.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -205,7 +207,7 @@ private fun MaintenanceLogCard(log: MaintenanceLog) {
             }
             if (log.mileage > 0) {
                 Spacer(modifier = Modifier.height(2.dp))
-                Text("${log.mileage} mi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(formatOdometer(log.mileage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

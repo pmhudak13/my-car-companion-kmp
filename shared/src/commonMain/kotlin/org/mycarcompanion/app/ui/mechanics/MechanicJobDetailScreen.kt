@@ -1,5 +1,7 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import org.mycarcompanion.app.ui.formatOdometer
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
@@ -315,7 +317,7 @@ data class MechanicJobDetailScreen(val jobId: String) : Screen, CommonParcelable
                                 open = openStep == JobStep.WORK,
                                 reached = unlocked.ordinal >= JobStep.WORK.ordinal,
                                 done = isDone(JobStep.WORK),
-                                summary = if (job.status == "completed") "Work complete" + (job.completedAt?.let { " · ${it.take(10)}" } ?: "")
+                                summary = if (job.status == "completed") "Work complete" + (job.completedAt?.let { " · ${formatDate(it)}" } ?: "")
                                 else "${state.logs.size} service log${if (state.logs.size == 1) "" else "s"}",
                                 onOpen = { openStep = JobStep.WORK },
                             ) {
@@ -591,9 +593,9 @@ private fun JobInfoCard(job: MechanicJob) {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text("Created ${job.createdAt.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Created ${formatDate(job.createdAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             job.completedAt?.let {
-                Text("Completed ${it.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Completed ${formatDate(it)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -878,7 +880,7 @@ private fun IssueCard(issue: MechanicJobIssue, onDelete: () -> Unit, onRespond: 
             }
             if (issue.status != "pending" && issue.respondedAt != null) {
                 Text(
-                    "${label} ${issue.respondedAt.take(10)}" +
+                    "${label} ${formatDate(issue.respondedAt)}" +
                         (issue.approvalMethod?.let { " · ${approvalMethodLabels[it] ?: it}" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1060,7 +1062,7 @@ private fun MediaFileRow(media: MechanicJobMedia, onDelete: () -> Unit) {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 Text(
-                    "${mediaCategoryLabels[media.category] ?: media.mediaType} · ${media.createdAt.take(10)}",
+                    "${mediaCategoryLabels[media.category] ?: media.mediaType} · ${formatDate(media.createdAt)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1156,7 +1158,7 @@ private fun JobLogCard(log: MechanicJobLog, editable: Boolean, onEdit: () -> Uni
             ) {
                 Text(log.category, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(log.date.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatDate(log.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (editable) {
                         Spacer(modifier = Modifier.width(4.dp))
                         IconButton(onClick = onEdit) {
@@ -1172,7 +1174,7 @@ private fun JobLogCard(log: MechanicJobLog, editable: Boolean, onEdit: () -> Uni
             Spacer(modifier = Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row {
-                    if (log.mileage > 0) Text("${log.mileage} mi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (log.mileage > 0) Text(formatOdometer(log.mileage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     log.cost?.let { cost ->
                         Spacer(modifier = Modifier.width(12.dp))
                         Text("${formatUsd(cost)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1188,7 +1190,7 @@ private fun JobLogCard(log: MechanicJobLog, editable: Boolean, onEdit: () -> Uni
             if (isEdited) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Edited ${log.updatedAt.take(10)}${if (!log.editNotes.isNullOrBlank()) " · ${log.editNotes}" else ""}",
+                    "Edited ${formatDate(log.updatedAt)}${if (!log.editNotes.isNullOrBlank()) " · ${log.editNotes}" else ""}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary,
                 )

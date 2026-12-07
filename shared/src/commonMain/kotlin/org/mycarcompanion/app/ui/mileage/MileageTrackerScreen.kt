@@ -1,5 +1,6 @@
 package org.mycarcompanion.app.ui.mileage
 
+import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -367,7 +368,7 @@ private fun TripCard(trip: MileageTrip, onDelete: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = trip.startedAt.take(10),
+                    text = formatDate(trip.startedAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

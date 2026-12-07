@@ -1,5 +1,6 @@
 ﻿package org.mycarcompanion.app.ui.reminders
 
+import org.mycarcompanion.app.ui.formatOdometer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -272,7 +273,7 @@ private fun ReminderCard(
                 if (reminder.nextDueMileage != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Due at: ${reminder.nextDueMileage} mi",
+                        text = "Due at ${formatOdometer(reminder.nextDueMileage)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
