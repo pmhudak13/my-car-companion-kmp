@@ -39,4 +39,13 @@ class CreateJobPickersTest {
         assertEquals("48,210 mi", formatOdometer(48210))
         assertEquals("999 mi", formatOdometer(999))
     }
+
+    @Test fun dashboardStage() {
+        val open = job("A", null, "Toyota", null, null, "2026-12-01")
+        assertEquals("Estimate", jobStage(open).first)
+        assertEquals("Waiting on approval", jobStage(open.copy(totalCost = 100.0)).first)
+        assertEquals("Approved · in progress", jobStage(open.copy(totalCost = 100.0, estimateApprovedAt = "2026-12-02")).first)
+        assertEquals("Done · payment due", jobStage(open.copy(status = "completed")).first)
+        assertEquals("Paid", jobStage(open.copy(status = "completed", paymentReceived = true)).first)
+    }
 }

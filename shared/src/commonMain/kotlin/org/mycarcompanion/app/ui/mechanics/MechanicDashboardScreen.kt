@@ -15,6 +15,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedCard
+import org.mycarcompanion.app.ui.components.EmptyState
+import org.mycarcompanion.app.ui.components.ErrorState
+import org.mycarcompanion.app.ui.components.StatusChip
+import org.mycarcompanion.app.ui.components.StatusTone
+import org.mycarcompanion.app.ui.formatDate
+import org.mycarcompanion.app.ui.formatUsd
+import kotlinx.datetime.Clock
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
@@ -27,7 +44,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,10 +109,10 @@ class MechanicDashboardScreen : Screen {
                     title = { Text(state.profile?.shopName ?: "My Dashboard") },
                     actions = {
                         IconButton(onClick = { navigator.push(LaborGuideScreen()) }) {
-                            Icon(Icons.Default.Timer, contentDescription = "Labor Guide")
+                            Icon(Icons.Default.MenuBook, contentDescription = "Labor Guide")
                         }
                         IconButton(onClick = { navigator.push(JobBoardScreen(asMechanic = true)) }) {
-                            Icon(Icons.Default.Search, contentDescription = "Job Board")
+                            Icon(Icons.Default.Work, contentDescription = "Job Board")
                         }
                         IconButton(onClick = { navigator.push(MessagesListScreen()) }) {
                             Icon(Icons.Default.Email, contentDescription = "Messages")
@@ -155,13 +171,6 @@ class MechanicDashboardScreen : Screen {
                     windowInsets = topBarWindowInsets(),
                 )
             },
-            floatingActionButton = {
-                ExtendedFloatingActionButton(
-                    onClick = { navigator.push(CreateMechanicJobScreen()) },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("New job") },
-                )
-            },
         ) { paddingValues ->
             Column(
                 modifier = Modifier
@@ -197,17 +206,7 @@ class MechanicDashboardScreen : Screen {
                                 CircularProgressIndicator()
                             }
                         }
-                        state.error != null -> {
-                            Column(
-                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Text(state.error ?: "Unknown error", color = MaterialTheme.colorScheme.error)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = model::refresh) { Text("Retry") }
-                            }
-                        }
+                        state.error != null -> ErrorState(state.error) { model.refresh() }
                         state.selectedTab == MechanicDashboardTab.CLIENT_JOBS -> {
                             ClientJobsTab(
                                 assignments = state.assignments,
@@ -220,6 +219,14 @@ class MechanicDashboardScreen : Screen {
                         }
                         state.selectedTab == MechanicDashboardTab.MY_JOBS -> {
                             Column {
+                                Button(
+                                    onClick = { navigator.push(CreateMechanicJobScreen()) },
+                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).height(56.dp),
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Spacer(Modifier.size(8.dp))
+                                    Text("New job", style = MaterialTheme.typography.titleMedium)
+                                }
                                 FollowUpsDueCard(
                                     jobs = state.myJobs,
                                     onOpenJob = { id -> navigator.push(MechanicJobDetailScreen(id)) },
@@ -292,30 +299,12 @@ private fun MyJobsTab(
     onImportHistory: () -> Unit,
 ) {
     if (jobs.isEmpty()) {
-        Box(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.Center,
+        EmptyState(
+            title = "No open jobs",
+            body = "Tap New job to start one for any customer, even if they're not in the app yet.",
+            icon = Icons.Default.Build,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(48.dp)) {
-                Text(
-                    text = "No open jobs.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Tap New job to create a job for any client, even if they're not in the app yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                FilledTonalButton(onClick = onCreateJob) {
-                    Text("Create a Job")
-                }
-                TextButton(onClick = onImportHistory) {
-                    Text("Import your past jobs")
-                }
-            }
+            TextButton(onClick = onImportHistory, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import your past jobs") }
         }
     } else {
         LazyColumn(
@@ -377,46 +366,47 @@ private fun PastJobsTab(
     }
 }
 
+/** What the mechanic needs to know at a glance: where the job stands. */
+internal fun jobStage(job: MechanicJob): Pair<String, StatusTone> = when {
+    job.imported -> "Imported" to StatusTone.NEUTRAL
+    job.status == "completed" && job.paymentReceived -> "Paid" to StatusTone.GOOD
+    job.status == "completed" -> "Done · payment due" to StatusTone.ALERT
+    job.estimateApprovedAt != null -> "Approved · in progress" to StatusTone.INFO
+    (job.totalCost ?: 0.0) > 0 -> "Waiting on approval" to StatusTone.WAITING
+    else -> "Estimate" to StatusTone.NEUTRAL
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MyJobCard(job: MechanicJob, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        onClick = onClick,
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = job.clientName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    "${job.vehicleYear} ${job.vehicleMake} ${job.vehicleModel}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = when {
-                        job.status == "open" -> "Open"
-                        job.imported -> "Imported"
-                        else -> "Completed"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (job.status == "open") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                )
+                job.totalCost?.takeIf { it > 0 }?.let {
+                    Text(formatUsd(it), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
             }
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${job.vehicleYear} ${job.vehicleMake} ${job.vehicleModel}",
+                listOfNotNull(job.clientName, job.description?.ifBlank { null }).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
             )
-            job.description?.let {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val (stage, tone) = jobStage(job)
+                StatusChip(stage, tone)
+                if (job.timerStartedAt != null && job.status == "open") {
+                    val seconds = timerSeconds(job, Clock.System.now())
+                    StatusChip("${timerClock(seconds)} running", StatusTone.INFO, icon = Icons.Default.Timer)
+                }
             }
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Invoice #${job.invoiceNumber} · Created ${job.createdAt.take(10)}",
+                "Invoice #${job.invoiceNumber} · ${formatDate(job.createdAt)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -443,7 +433,7 @@ private fun AssignmentCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Assigned ${assignment.assignedAt.take(10)}",
+                text = "Assigned ${formatDate(assignment.assignedAt)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
