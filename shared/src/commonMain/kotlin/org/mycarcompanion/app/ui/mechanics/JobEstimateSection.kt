@@ -1,5 +1,13 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,6 +63,7 @@ import org.mycarcompanion.app.ui.formatUsd
 private val lineKinds = listOf("labor" to "Labor", "part" to "Part", "fee" to "Fee")
 
 /** Mechanic view: line items, running total, and the customer's approval record. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EstimateCard(
     job: MechanicJob,
@@ -103,22 +111,42 @@ fun EstimateCard(
                     TextButton(onClick = onCopyPastJob) { Text("Copy past job") }
                     if (lineItems.isNotEmpty()) TextButton(onClick = onSaveAsJob) { Text("Save as job") }
                 }
-                // Saved jobs, suggested parts and the timer fill the form, so show it whenever it has something
-                if (!addingLine && form == LineItemForm()) {
-                    // He missed the always-open form (it read like settings), so adding a line is one clear button
-                    Button(onClick = { addingLine = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Add a line: labor, part or fee")
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        lineKinds.forEach { (kind, label) ->
-                            FilterChip(
-                                selected = form.kind == kind,
-                                onClick = { onFormChange(form.copy(kind = kind)) },
-                                label = { Text(label) },
-                            )
+                // He missed the always-open form (it read like settings), so adding a line is one clear button
+                Button(onClick = { addingLine = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add a line: labor, part or fee")
+                }
+                // Tax is per job and rarely changes, so it sits apart from line entry
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    OutlinedTextField(
+                        value = taxRateInput,
+                        onValueChange = onTaxRateChange,
+                        label = { Text("Sales tax % on parts") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    if (isSavingTaxRate) CircularProgressIndicator(Modifier.size(24.dp))
+                    else TextButton(onClick = onSaveTaxRate, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save rate") }
+                }
+                // Saved jobs, suggested parts and the timer fill the form, so the sheet opens whenever it has something
+                if (addingLine || form != LineItemForm()) {
+                    ModalBottomSheet(onDismissRequest = { addingLine = false; onFormChange(LineItemForm()) }) {
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
+                                .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text("Add a line", style = MaterialTheme.typography.titleLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                lineKinds.forEach { (kind, label) ->
+                                    FilterChip(
+                                        selected = form.kind == kind,
+                                        onClick = { onFormChange(form.copy(kind = kind)) },
+                                        label = { Text(label) },
+                                    )
                         }
                     }
                     OutlinedTextField(
@@ -201,30 +229,17 @@ fun EstimateCard(
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.width(8.dp))
-                        if (isSaving) CircularProgressIndicator(Modifier.size(24.dp))
-                        else FilledTonalButton(onClick = onAdd) { Text("Add") }
                     }
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                        OutlinedTextField(
-                            value = taxRateInput,
-                            onValueChange = onTaxRateChange,
-                            label = { Text("Sales tax % on parts") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        if (isSavingTaxRate) CircularProgressIndicator(Modifier.size(24.dp))
-                        else TextButton(onClick = onSaveTaxRate) { Text("Save rate") }
-                    }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                    if (isSaving) CircularProgressIndicator(Modifier.size(32.dp))
+                    else Button(onClick = onAdd, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Add line") }
                     Text(
-                        "Saved as your default for new jobs. For a discount, add a Fee line with a negative price.",
+                        "For a discount, add a Fee line with a negative price.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { addingLine = false; onFormChange(LineItemForm()) }) { Text("Done adding lines") }
+                        }
+                    }
                 }
             }
 
@@ -270,7 +285,7 @@ fun OwnerEstimateSection(
         if (onCheckFairPrice != null && lineItems.any { it.kind == "labor" }) {
             when {
                 fairPrice.isChecking -> CircularProgressIndicator(Modifier.size(20.dp))
-                fairPrice.typicalHours.isEmpty() -> TextButton(onClick = onCheckFairPrice) { Text("Check fair price") }
+                fairPrice.typicalHours.isEmpty() -> OutlinedButton(onClick = onCheckFairPrice, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check fair price") }
             }
             fairPrice.message?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,11 +301,16 @@ fun OwnerEstimateSection(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = authorized, onCheckedChange = { authorized = it })
+            Text(formatUsd(job.totalCost), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(value = authorized, role = Role.Checkbox, onValueChange = { authorized = it }),
+            ) {
+                Checkbox(checked = authorized, onCheckedChange = null)
                 Text(
                     "I authorize this work up to ${formatUsd(job.totalCost)}.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyLarge,
                 )
             }
             if (isApproving) CircularProgressIndicator(Modifier.size(24.dp))

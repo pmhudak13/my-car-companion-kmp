@@ -1,5 +1,7 @@
 package org.mycarcompanion.app.ui.admin
 
+import org.mycarcompanion.app.platform.scaffoldContentWindowInsets
+import org.mycarcompanion.app.ui.components.BackTopBar
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,21 +74,11 @@ class AdminScreen : Screen {
             }
         }
 
-        Scaffold { paddingValues ->
+        Scaffold(
+            contentWindowInsets = scaffoldContentWindowInsets(),
+            topBar = { BackTopBar("Admin", onBack = { navigator.pop() }) },
+        ) { paddingValues ->
             Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-                // Header row
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Admin Panel",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    OutlinedButton(onClick = { navigator.pop() }) { Text("Back") }
-                }
 
                 TabRow(selectedTabIndex = selectedTab) {
                     Tab(

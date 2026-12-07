@@ -1,5 +1,7 @@
 package org.mycarcompanion.app.ui.mileage
 
+import org.mycarcompanion.app.platform.scaffoldContentWindowInsets
+import org.mycarcompanion.app.ui.components.BackTopBar
 import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +90,10 @@ class MileageTrackerScreen : Screen {
             )
         }
 
-        Scaffold { paddingValues ->
+        Scaffold(
+            contentWindowInsets = scaffoldContentWindowInsets(),
+            topBar = { BackTopBar("Mileage tracker", onBack = { navigator.pop() }) },
+        ) { paddingValues ->
             when {
                 state.isLoading -> {
                     Box(
@@ -104,21 +109,6 @@ class MileageTrackerScreen : Screen {
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Mileage Tracker",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                OutlinedButton(onClick = { navigator.pop() }) { Text("Back") }
-                            }
-                        }
-
                         state.error?.let { error ->
                             item {
                                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)

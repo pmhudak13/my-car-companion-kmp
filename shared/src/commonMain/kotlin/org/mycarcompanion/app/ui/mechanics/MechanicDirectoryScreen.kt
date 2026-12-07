@@ -1,5 +1,6 @@
 ﻿package org.mycarcompanion.app.ui.mechanics
 
+import org.mycarcompanion.app.ui.components.BackTopBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +78,7 @@ data class MechanicDirectoryScreen(val vehicleId: String? = null) : Screen, Comm
         Scaffold(
             contentWindowInsets = scaffoldContentWindowInsets(),
             snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = { BackTopBar("Find a mechanic", onBack = { navigator.pop() }) },
         ) { paddingValues ->
             Column(
                 modifier = Modifier
@@ -84,22 +86,7 @@ data class MechanicDirectoryScreen(val vehicleId: String? = null) : Screen, Comm
                     .padding(paddingValues)
                     .padding(horizontal = 16.dp),
             ) {
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Find a Mechanic",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    OutlinedButton(onClick = { navigator.pop() }) { Text("Back") }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 OutlinedTextField(
                     value = state.searchQuery,

@@ -1,5 +1,8 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import org.mycarcompanion.app.ui.formatOdometer
 import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
@@ -631,15 +634,11 @@ private fun ProgressSection(
                 onValueChange = { onValueChange(it.toInt()) },
                 valueRange = 0f..100f,
                 steps = 19,
+                // saves when the mechanic lets go; no separate Save tap
+                onValueChangeFinished = onSave,
+                enabled = !isSaving,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (isSaving) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                } else {
-                    FilledTonalButton(onClick = onSave) { Text("Save Progress") }
-                }
-            }
         }
     }
 }
@@ -954,21 +953,13 @@ private fun MediaGrid(
     }
 
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { showThumbnails = true }) {
-                Text(
-                    "Thumbnails",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (showThumbnails) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text("·", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { showThumbnails = false }) {
-                Text(
-                    "File List",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (!showThumbnails) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            listOf("Thumbnails", "File list").forEachIndexed { i, label ->
+                SegmentedButton(
+                    selected = showThumbnails == (i == 0),
+                    onClick = { showThumbnails = i == 0 },
+                    shape = SegmentedButtonDefaults.itemShape(i, 2),
+                ) { Text(label) }
             }
         }
 
@@ -1067,8 +1058,8 @@ private fun MediaFileRow(media: MechanicJobMedia, onDelete: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onDelete) {
-                Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -1181,8 +1172,8 @@ private fun JobLogCard(log: MechanicJobLog, editable: Boolean, onEdit: () -> Uni
                     }
                 }
                 if (editable) {
-                    TextButton(onClick = onDelete) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

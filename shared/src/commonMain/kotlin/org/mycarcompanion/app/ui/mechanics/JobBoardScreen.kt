@@ -1,5 +1,9 @@
 package org.mycarcompanion.app.ui.mechanics
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.Icons
 import org.mycarcompanion.app.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,12 +75,7 @@ data class JobBoardScreen(val asMechanic: Boolean = false) : Screen, CommonParce
             topBar = {
                 TopAppBar(
                     title = { Text(if (asMechanic) "Job Board" else "My Requests") },
-                    navigationIcon = {
-                        OutlinedButton(
-                            onClick = { navigator.pop() },
-                            modifier = Modifier.padding(start = 4.dp),
-                        ) { Text("Back") }
-                    },
+                    navigationIcon = { IconButton(onClick = { navigator.pop() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } },
                     windowInsets = topBarWindowInsets(),
                 )
             },

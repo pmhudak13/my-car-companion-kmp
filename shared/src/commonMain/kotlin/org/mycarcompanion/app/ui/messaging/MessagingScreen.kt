@@ -1,5 +1,6 @@
 ﻿package org.mycarcompanion.app.ui.messaging
 
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,12 +93,7 @@ data class MessagingScreen(val recipientId: String? = null) : Screen, CommonParc
                     title = {
                         Text(if (recipientId == null) "Inbox" else "Conversation")
                     },
-                    navigationIcon = {
-                        OutlinedButton(
-                            onClick = { navigator.pop() },
-                            modifier = Modifier.padding(start = 4.dp),
-                        ) { Text("Back") }
-                    },
+                    navigationIcon = { IconButton(onClick = { navigator.pop() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } },
                     windowInsets = topBarWindowInsets(),
                 )
             },
