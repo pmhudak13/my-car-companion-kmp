@@ -20,6 +20,11 @@ import org.mycarcompanion.app.platform.PlatformBillingHandler
 
 class MyApp : Application() {
 
+    companion object {
+        /** Set by MainActivity; false means this process was started straight into another activity. */
+        @Volatile var mainActivityCreated = false
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -56,7 +61,13 @@ class MyApp : Application() {
                     } == true
                     if (isSideloaded && isAnr) return@BeforeSendCallback null
                     val viewNames = event.contexts?.app?.viewNames ?: return@BeforeSendCallback event
-                    if (viewNames.any { it.contains("com.pairip.licensecheck") }) null else event
+                    // Pre-launch robots not flagged as Test Lab still open these library activities
+                    // cold, without the extras they need (ANDROID-D, ANDROID-G). A real user always
+                    // passes through MainActivity first in the same process.
+                    val robotLaunched = !mainActivityCreated && viewNames.any {
+                        it.endsWith(".ProxyBillingActivity") || it.endsWith(".GmsBarcodeScanningDelegateActivity")
+                    }
+                    if (robotLaunched || viewNames.any { it.contains("com.pairip.licensecheck") }) null else event
                 }
             }
         }
