@@ -370,6 +370,14 @@ class MechanicJobDetailScreenModel(
         )
     }
 
+    /** After the inspection section added its fee line or a photo, without a full reload. */
+    fun refreshLinesAndMedia(jobId: String) {
+        screenModelScope.launch {
+            mediaRepository.getMediaForJob(jobId).onSuccess { _state.value = _state.value.copy(mediaItems = it) }
+            lineItemRepository.getForJobs(listOf(jobId)).onSuccess { setLineItems(it) }
+        }
+    }
+
     fun promptApproval(prompt: ApprovalPrompt?) {
         _state.value = _state.value.copy(approvalPrompt = prompt)
     }

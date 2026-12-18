@@ -130,6 +130,13 @@ class MechanicDashboardScreen : Screen {
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text("Inspection packages") },
+                                onClick = {
+                                    menuExpanded = false
+                                    navigator.push(InspectionPackagesScreen())
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Invoices & payments") },
                                 onClick = {
                                     menuExpanded = false

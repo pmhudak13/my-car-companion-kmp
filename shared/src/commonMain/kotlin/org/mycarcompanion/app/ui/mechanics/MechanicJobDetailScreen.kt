@@ -382,6 +382,14 @@ data class MechanicJobDetailScreen(val jobId: String) : Screen, CommonParcelable
                         if (openStep == JobStep.WORK) {
                             issuesSection()
                             mediaSection()
+                            item(key = "inspection") {
+                                InspectionSection(
+                                    jobId = job.id,
+                                    onManagePackages = { navigator.push(InspectionPackagesScreen()) },
+                                    onUpgrade = { navigator.push(SubscribeScreen()) },
+                                    onChanged = { model.refreshLinesAndMedia(job.id) },
+                                )
+                            }
                         }
 
                         // ── Step 3: invoice and payment ──
