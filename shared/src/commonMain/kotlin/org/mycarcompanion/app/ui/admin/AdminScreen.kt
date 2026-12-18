@@ -210,8 +210,8 @@ class AdminScreen : Screen {
         revokePremiumUser?.let { user ->
             AlertDialog(
                 onDismissRequest = { revokePremiumUser = null },
-                title = { Text("Revoke Premium") },
-                text = { Text("Remove premium access for ${user.email}?") },
+                title = { Text("Revoke paid plan") },
+                text = { Text("Remove Premium and Mechanic Pro access for ${user.email}? If they pay through Google Play or Stripe, cancel that there too.") },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -268,15 +268,16 @@ class AdminScreen : Screen {
 
         // Gift premium dialog
         giftDialogUser?.let { user ->
+            val plan = if (user.role == "mechanic") "Mechanic Pro" else "Premium"
             AlertDialog(
                 onDismissRequest = {
                     giftDialogUser = null
                     giftReason = ""
                 },
-                title = { Text("Gift Premium") },
+                title = { Text("Gift $plan") },
                 text = {
                     Column {
-                        Text("Gift premium access to ${user.email}?")
+                        Text("Gift $plan access to ${user.email}?")
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedTextField(
                             value = giftReason,
@@ -290,12 +291,12 @@ class AdminScreen : Screen {
                 confirmButton = {
                     Button(
                         onClick = {
-                            model.giftPremium(user.userId, giftReason.ifBlank { null })
+                            model.giftPremium(user.userId, giftReason.ifBlank { null }, mechanicPro = user.role == "mechanic")
                             giftDialogUser = null
                             giftReason = ""
                         },
                     ) {
-                        Text("Gift Premium")
+                        Text("Gift $plan")
                     }
                 },
                 dismissButton = {
@@ -322,6 +323,9 @@ private fun UserCard(
     onConvertToMechanic: () -> Unit,
     onRevokeMechanic: () -> Unit,
 ) {
+    val isMechanic = user.role == "mechanic"
+    val isPro = user.subscriptionTier == "mechanic_pro"
+    val hasPlan = if (isMechanic) isPro else user.isPremium
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -342,13 +346,13 @@ private fun UserCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RoleBadge(user.role)
                         if (user.isPremium) {
-                            PremiumBadge()
+                            PremiumBadge(if (isPro) "MECHANIC PRO" else "PREMIUM")
                         }
                     }
                 }
                 if (isActioning) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                } else if (user.isPremium) {
+                } else if (hasPlan) {
                     OutlinedButton(
                         onClick = onRevokePremium,
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -359,7 +363,7 @@ private fun UserCard(
                     }
                 } else {
                     Button(onClick = onGiftPremium) {
-                        Text("Gift Premium", style = MaterialTheme.typography.labelSmall)
+                        Text(if (isMechanic) "Gift Pro" else "Gift Premium", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -404,9 +408,9 @@ private fun RoleBadge(role: String) {
 }
 
 @Composable
-private fun PremiumBadge() {
+private fun PremiumBadge(label: String) {
     Text(
-        text = "PREMIUM",
+        text = label,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.Bold,

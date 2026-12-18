@@ -72,12 +72,12 @@ class AdminScreenModel(
         }
     }
 
-    fun giftPremium(userId: String, reason: String?) {
+    fun giftPremium(userId: String, reason: String?, mechanicPro: Boolean = false) {
         screenModelScope.launch {
             _state.value = _state.value.copy(actionUserId = userId, error = null, successMessage = null)
-            profileRepository.giftPremium(userId, reason)
+            profileRepository.giftPremium(userId, reason, mechanicPro)
                 .onSuccess {
-                    _state.value = _state.value.copy(actionUserId = null, successMessage = "Premium gifted!")
+                    _state.value = _state.value.copy(actionUserId = null, successMessage = if (mechanicPro) "Mechanic Pro gifted!" else "Premium gifted!")
                     loadUsers()
                 }
                 .onFailure { e ->

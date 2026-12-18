@@ -67,7 +67,7 @@ class ProfileRepository(private val client: SupabaseClient) {
         }
     }
 
-    suspend fun giftPremium(userId: String, reason: String?): Result<Unit> = runCatching {
+    suspend fun giftPremium(userId: String, reason: String?, mechanicPro: Boolean = false): Result<Unit> = runCatching {
         val adminId = client.auth.currentUserOrNull()?.id
             ?: error("Not authenticated")
 
@@ -83,7 +83,8 @@ class ProfileRepository(private val client: SupabaseClient) {
         // Update profile to premium
         profiles.update({
             set("is_premium", true)
-            set("subscription_tier", "premium")
+            set("is_mechanic_pro", mechanicPro)
+            set("subscription_tier", if (mechanicPro) "mechanic_pro" else "premium")
         }) {
             filter { eq("user_id", userId) }
         }
@@ -98,6 +99,7 @@ class ProfileRepository(private val client: SupabaseClient) {
         // Update profile back to free
         profiles.update({
             set("is_premium", false)
+            set("is_mechanic_pro", false)
             set("subscription_tier", "free")
         }) {
             filter { eq("user_id", userId) }
