@@ -60,21 +60,28 @@ async function handleGet(req: Request): Promise<Response> {
   const { data: job } = await supabase.from("mechanic_jobs").select(JOB_COLUMNS).eq("invoice_token", token).maybeSingle();
   if (!job) return json(req, { error: "Invoice not found" }, 404);
 
-  const [{ data: lines }, shop, { data: media }, { data: notes }, { data: inspection }] = await Promise.all([
-    supabase.from("mechanic_job_line_items").select("kind, description, quantity, unit_price")
-      .eq("mechanic_job_id", job.id).order("created_at"),
-    shopFor(job.mechanic_user_id),
-    // only tagged evidence goes on the invoice: pre-existing damage, before/after scans, inspection photos
-    supabase.from("mechanic_job_media").select("id, storage_path, file_name, caption, category, media_type, created_at")
-      .eq("mechanic_job_id", job.id).neq("category", "general").order("created_at"),
-    supabase.from("mechanic_job_notes").select("body, created_at, acknowledged_at, acknowledge_method")
-      .eq("mechanic_job_id", job.id).order("created_at"),
-    supabase.from("job_inspections").select("id, package_name, completed_at").eq("mechanic_job_id", job.id).maybeSingle(),
-  ]);
+  const [{ data: lines }, shop, { data: media }, { data: notes }, { data: inspection }, { data: marks }, { data: checkin }] =
+    await Promise.all([
+      supabase.from("mechanic_job_line_items").select("kind, description, quantity, unit_price")
+        .eq("mechanic_job_id", job.id).order("created_at"),
+      shopFor(job.mechanic_user_id),
+      // only tagged evidence goes on the invoice: pre-existing damage, before/after scans, inspection photos
+      supabase.from("mechanic_job_media").select("id, storage_path, file_name, caption, category, media_type, created_at")
+        .eq("mechanic_job_id", job.id).neq("category", "general").order("created_at"),
+      supabase.from("mechanic_job_notes").select("body, created_at, acknowledged_at, acknowledge_method")
+        .eq("mechanic_job_id", job.id).order("created_at"),
+      supabase.from("job_inspections").select("id, package_name, completed_at").eq("mechanic_job_id", job.id).maybeSingle(),
+      supabase.from("job_damage_marks").select("panel, damage_type, note, media_id")
+        .eq("mechanic_job_id", job.id).order("created_at"),
+      supabase.from("job_damage_checkins").select("no_damage, signed_at, signed_name, sign_method")
+        .eq("mechanic_job_id", job.id).maybeSingle(),
+    ]);
   const base = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/mechanic-job-media/`;
   const urlFor = (path: string) => base + path.split("/").map(encodeURIComponent).join("/");
   const photoById = new Map((media ?? []).map((m) => [m.id, m]));
-  const evidence = (media ?? []).filter((m) => m.category !== "inspection")
+  // photos on damage marks show with their mark, not again in the loose evidence grid
+  const markPhotoIds = new Set((marks ?? []).map((d) => d.media_id).filter(Boolean));
+  const evidence = (media ?? []).filter((m) => m.category !== "inspection" && !markPhotoIds.has(m.id))
     .map(({ id: _mid, storage_path, ...m }) => ({ ...m, url: urlFor(storage_path) }));
 
   let report = null;
@@ -90,8 +97,17 @@ async function handleGet(req: Request): Promise<Response> {
       }),
     };
   }
+  const damage = (marks ?? []).length || checkin
+    ? {
+      ...(checkin ?? { no_damage: false, signed_at: null, signed_name: null, sign_method: null }),
+      marks: (marks ?? []).map(({ media_id, ...d }) => {
+        const photo = media_id ? photoById.get(media_id) : undefined;
+        return { ...d, photo_url: photo ? urlFor(photo.storage_path) : null };
+      }),
+    }
+    : null;
   const { id: _id, mechanic_user_id: _m, invoice_token: _t, ...publicJob } = job;
-  return json(req, { job: publicJob, lines: lines ?? [], shop, media: evidence, notes: notes ?? [], inspection: report });
+  return json(req, { job: publicJob, lines: lines ?? [], shop, media: evidence, notes: notes ?? [], inspection: report, damage });
 }
 
 async function handlePost(req: Request): Promise<Response> {

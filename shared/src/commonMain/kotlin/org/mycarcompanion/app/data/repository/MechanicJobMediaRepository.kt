@@ -60,9 +60,17 @@ class MechanicJobMediaRepository(private val client: SupabaseClient) {
         }.decodeList<MechanicJobMedia>()
     }
 
+    /** Row first: a photo on the pre-existing damage record is held by a foreign key, so the file is never orphaned. */
     suspend fun deleteMedia(media: MechanicJobMedia): Result<Unit> = runCatching {
+        try {
+            table.delete { filter { eq("id", media.id) } }
+        } catch (e: Exception) {
+            if (e.message?.contains("job_damage_marks") == true) {
+                error("This photo is on the pre-existing damage record. Remove it from the damage mark instead.")
+            }
+            throw e
+        }
         bucket.delete(media.storagePath)
-        table.delete { filter { eq("id", media.id) } }
     }
 
     fun publicUrl(storagePath: String): String =

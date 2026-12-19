@@ -249,6 +249,13 @@ data class MechanicJobDetailScreen(val jobId: String) : Screen, CommonParcelable
                                 },
                                 onOpen = { openStep = JobStep.ESTIMATE },
                             ) {
+                                // walkaround first, like a check-in sheet; customer pushes only reach a linked car's owner
+                                DamageSection(
+                                    jobId = job.id,
+                                    isMechanic = true,
+                                    notifyEmail = job.clientEmail?.takeIf { it.isNotBlank() && job.vehicleId != null },
+                                    onChanged = { model.refreshLinesAndMedia(job.id) },
+                                )
                                 EstimateCard(
                                     job = job,
                                     lineItems = state.lineItems,
@@ -469,10 +476,12 @@ data class MechanicJobDetailScreen(val jobId: String) : Screen, CommonParcelable
                     text = {
                         Column {
                             Text(
-                                "Pre-existing damage and scan reports get their own sections on the invoice. Scan reports can be a PDF or a photo of the scanner.",
+                                "Scan reports get their own sections on the invoice and can be a PDF or a photo of the scanner. " +
+                                    "For pre-existing damage, tap the spot on the car diagram instead.",
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            mediaCategoryLabels.forEach { (key, label) ->
+                            // damage photos go through the diagram so they're tied to a spot and the customer's sign-off
+                            mediaCategoryLabels.filterKeys { it != "pre_existing" }.forEach { (key, label) ->
                                 OutlinedButton(
                                     onClick = { mediaCategory = key; askMediaCategory = false; mediaPicker.launch() },
                                     modifier = Modifier.fillMaxWidth(),

@@ -19,6 +19,7 @@ import org.mycarcompanion.app.ui.formatOdometer
 import org.mycarcompanion.app.ui.formatThousands
 import org.mycarcompanion.app.ui.maintenance.ScanInvoicesScreen
 import org.mycarcompanion.app.ui.mechanics.JobNotesSection
+import org.mycarcompanion.app.ui.mechanics.DamageSection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -627,6 +628,10 @@ private fun MechanicJobCard(
                 progress = { job.progressPercent / 100f },
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            // shortcut: one query per job card, like the notes below
+            Spacer(modifier = Modifier.height(12.dp))
+            DamageSection(jobId = job.id, isMechanic = false)
 
             Spacer(modifier = Modifier.height(12.dp))
             OwnerEstimateSection(
